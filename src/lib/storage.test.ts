@@ -94,7 +94,7 @@ describe('damaged v1 data must not be silently repaired', () => {
   });
 });
 
-describe('valid v1 data stays unchanged', () => {
+describe('valid v2 data stays unchanged', () => {
   it('round-trips populated plans, optional values, zero pantry stock and manual groceries', () => {
     const input = createDefaultData();
     input.quick = [{ id: 'quick', recipeId: input.recipes[0].id, servings: 0.5 }];
@@ -103,7 +103,15 @@ describe('valid v1 data stays unchanged', () => {
     input.recipes[0] = { ...input.recipes[0], custom: false, instructions: '', prepMinutes: 0 };
     input.pantry = [{ id: 'stock', foodId: input.foods[0].id, quantity: 0, unit: 'g', available: false }];
     input.grocery = [{ id: 'manual', name: 'Paper towels', quantity: null, unit: null, category: 'other', checked: false, source: 'manual' }];
-    input.settings = { theme: 'dark', listSource: 'quick', subtractPantry: false, keepManualItems: false };
+    input.settings = { theme: 'dark', listSource: 'quick', subtractPantry: false, keepManualItems: false, weightUnit: 'lb', currency: 'EUR' };
+    input.foods[1] = { ...input.foods[1], nutrition: { per: 100, unit: 'g', kcal: 165, protein: 31, carbs: 0, fat: 3.6 }, price: { amount: 8.5, per: 1, unit: 'kg' } };
+    input.log = [
+      { id: 'l1', date: '2026-12-30', slot: 'lunch', kind: 'recipe', recipeId: input.recipes[0].id, servings: 1 },
+      { id: 'l2', date: '2026-12-30', slot: 'snack', kind: 'food', foodId: input.foods[1].id, quantity: 150, unit: 'g' },
+    ];
+    input.workouts = [{ id: 'w1', date: '2026-12-29', name: 'Push', durationMin: 45, exercises: [{ name: 'Bench press', sets: [{ reps: 8, weight: 60 }, { reps: 10, weight: 0 }] }] }];
+    input.body = [{ id: 'b1', date: '2026-12-29', weight: 80.4 }];
+    input.goals = { kcal: 2000, protein: 150, carbs: 200, fat: 60, weeklyBudget: 120 };
     input.lastGeneratedAt = '2026-10-19T12:00:00Z';
     const raw = JSON.stringify(input, null, 2);
     const parsed = parseAppData(JSON.parse(raw));
@@ -130,5 +138,45 @@ describe('valid v1 data stays unchanged', () => {
       session.save(); expect(stored()).toBe(raw); expect(adapter.save).not.toHaveBeenCalled();
     }
     expect(parseAppData(input)).toEqual(input);
+  });
+});
+
+describe('v1 to v2 migration', () => {
+  const v1 = () => {
+    const d = createDefaultData() as unknown as Record<string, unknown>;
+    const { log: _l, workouts: _w, body: _b, goals: _g, ...rest } = d;
+    const settings = { ...(rest.settings as Record<string, unknown>) };
+    delete settings.weightUnit; delete settings.currency;
+    return { ...rest, version: 1, settings } as Record<string, unknown>;
+  };
+  it('migrates a valid v1 backup with empty new collections and defaults', () => {
+    const parsed = parseAppData(v1());
+    expect(parsed.version).toBe(2);
+    expect(parsed.log).toEqual([]); expect(parsed.workouts).toEqual([]); expect(parsed.body).toEqual([]);
+    expect(parsed.settings.weightUnit).toBe('kg'); expect(parsed.goals.weeklyBudget).toBeNull();
+    expect(parsed.foods).toEqual(createDefaultData().foods);
+  });
+  it('loads v1 bytes without writing, and saves v2 on the next edit', () => {
+    const raw = JSON.stringify(v1()); const { session, stored, adapter } = savedSession(raw);
+    expect(session.getSnapshot().persistence.kind).toBe('saved'); expect(adapter.save).not.toHaveBeenCalled();
+    session.update((d) => ({ ...d, settings: { ...d.settings, theme: 'dark' } }));
+    expect(session.save()).toBe(true); expect(JSON.parse(stored()).version).toBe(2);
+  });
+  it('still rejects v2-only fields inside v1 data', () => {
+    expect(() => parseAppData({ ...v1(), log: [] })).toThrow(/not supported/);
+    const d = v1(); (d.foods as Record<string, unknown>[])[0].nutrition = { per: 100, unit: 'g', kcal: 1, protein: 0, carbs: 0, fat: 0 };
+    expect(() => parseAppData(d)).toThrow(/not supported/);
+  });
+  it('rejects malformed v2 records', () => {
+    const base = createDefaultData();
+    for (const patch of [
+      { log: [{ id: 'x', date: '30-12-2026', slot: 'lunch', kind: 'food', foodId: 'f', quantity: 1, unit: 'g' }] },
+      { log: [{ id: 'x', date: '2026-12-30', slot: 'lunch', kind: 'drink' }] },
+      { log: [{ id: 'x', date: '2026-12-30', slot: 'lunch', kind: 'recipe', recipeId: 'r', servings: 1, unit: 'g' }] },
+      { workouts: [{ id: 'w', date: '2026-12-30', name: 'A', exercises: [{ name: 'Squat', sets: [{ reps: -1, weight: 0 }] }] }] },
+      { body: [{ id: 'b', date: '2026-12-30', weight: 0 }] },
+      { goals: { ...base.goals, weeklyBudget: '50' } },
+      { settings: { ...base.settings, currency: 'dollars' } },
+    ]) expect(() => parseAppData({ ...base, ...patch })).toThrow(ImportError);
   });
 });

@@ -54,8 +54,15 @@ export interface Food {
   notes?: string;
   /** true for foods the user created (false/undefined = built-in). */
   custom?: boolean;
-  // Future: nutrition?: { kcal, protein, carbs, fat } per 100 g; price?: number
+  /** Macros for `per` `unit` of this food (e.g. per 100 g). */
+  nutrition?: Nutrition;
+  /** Shop price: `amount` buys `per` `unit` (e.g. 3.50 per 1 kg). */
+  price?: Price;
 }
+
+export interface Nutrition { per: number; unit: Unit; kcal: number; protein: number; carbs: number; fat: number }
+export interface Price { amount: number; per: number; unit: Unit }
+export type Macros = Pick<Nutrition, 'kcal' | 'protein' | 'carbs' | 'fat'>;
 
 export interface RecipeIngredient {
   foodId: string;
@@ -121,6 +128,31 @@ export interface PantryItem {
   available: boolean;
 }
 
+/** Something eaten on a date (YYYY-MM-DD): a recipe portion or a plain food amount. */
+export type LogEntry =
+  | { id: string; date: string; slot: Slot; kind: 'recipe'; recipeId: string; servings: number }
+  | { id: string; date: string; slot: Slot; kind: 'food'; foodId: string; quantity: number; unit: Unit };
+
+/** weight is in settings.weightUnit; 0 means bodyweight. */
+export interface WorkoutSet { reps: number; weight: number }
+export interface WorkoutExercise { name: string; sets: WorkoutSet[] }
+export interface Workout {
+  id: string;
+  date: string;
+  name: string;
+  exercises: WorkoutExercise[];
+  durationMin?: number;
+  notes?: string;
+}
+
+/** Body measurement; weight in settings.weightUnit. */
+export interface BodyEntry { id: string; date: string; weight: number }
+
+export interface Goals extends Macros {
+  /** null = no grocery budget set. */
+  weeklyBudget: number | null;
+}
+
 export type ListSource = 'quick' | 'week' | 'both';
 export type ThemePref = 'system' | 'light' | 'dark';
 
@@ -129,6 +161,9 @@ export interface Settings {
   listSource: ListSource;
   subtractPantry: boolean;
   keepManualItems: boolean;
+  weightUnit: 'kg' | 'lb';
+  /** ISO 4217 code used to format prices. */
+  currency: string;
 }
 
 export interface AppData {
@@ -141,6 +176,10 @@ export interface AppData {
   pantry: PantryItem[];
   settings: Settings;
   lastGeneratedAt?: string;
+  log: LogEntry[];
+  workouts: Workout[];
+  body: BodyEntry[];
+  goals: Goals;
 }
 
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;

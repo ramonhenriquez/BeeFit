@@ -59,7 +59,7 @@ const validMeal = { id: 'kept', recipeId: createDefaultData().recipes[0].id, ser
 for (const [name, raw] of [
   ['corrupt JSON', '{broken\n\u2603'],
   ['invalid schema', JSON.stringify({ version: 1, foods: 'bad', recipes: [] })],
-  ['newer version', JSON.stringify({ ...createDefaultData(), version: 2, future: 'keep me' })],
+  ['newer version', JSON.stringify({ ...createDefaultData(), version: 3, future: 'keep me' })],
   ['malformed quick selection', damagedSnapshot('quick', [validMeal, { ...validMeal, id: 'bad', servings: '3' }])],
   ['malformed weekly selection', damagedSnapshot('week.mon.dinner', [validMeal, { ...validMeal, id: 'bad', servings: '3' }])],
   ['missing selection id', damagedSnapshot('quick', [{ recipeId: validMeal.recipeId, servings: 3 }])],

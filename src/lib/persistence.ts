@@ -57,7 +57,7 @@ export class PersistenceSession {
         persistence: {
           kind: 'recovery', raw, reason: error instanceof NewerVersionError ? 'newer' : 'invalid',
           message: error instanceof NewerVersionError
-            ? 'Saved data belongs to a newer version of Larder. Use that version to open it, or export the original before choosing a replacement.'
+            ? 'Saved data belongs to a newer version of BeeFit. Use that version to open it, or export the original before choosing a replacement.'
             : 'Saved data could not be opened. The original is untouched. Export it for recovery, retry loading, or explicitly choose a replacement.',
         },
       });

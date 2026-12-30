@@ -208,7 +208,7 @@ describe('import validation', () => {
   });
   it('rejects non-backup files with a clear error', () => {
     expect(() => parseAppData({ hello: 'world' })).toThrow(ImportError);
-    expect(() => parseAppData([1, 2])).toThrow(/not a Larder backup/);
+    expect(() => parseAppData([1, 2])).toThrow(/not a BeeFit backup/);
   });
   it('rejects malformed ingredients', () => {
     const d = createDefaultData() as any;

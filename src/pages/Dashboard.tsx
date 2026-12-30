@@ -33,7 +33,7 @@ export function DashboardPage({ go }: { go: (p: Page, tab?: PlannerTab) => void 
         ) : (
           <>
             <h1 className="hero-title">What are we eating this week?</h1>
-            <p className="hero-sub">Pick a few meals and Larder works out the shopping for you.</p>
+            <p className="hero-sub">Pick a few meals and BeeFit works out the shopping for you.</p>
           </>
         )}
         <div className="btn-row">
