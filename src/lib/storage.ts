@@ -1,5 +1,5 @@
-import type { AppData, BodyEntry, Category, Food, Goals, GroceryItem, LogEntry, MealSelection, Nutrition, PantryItem, Price, Recipe, Settings, Unit, WeekPlan, Workout } from '../types';
-import { CATEGORIES, DATA_VERSION, DAYS, SLOTS, UNITS } from '../types';
+import type { AppData, BodyEntry, Category, Food, Goals, GroceryItem, LogEntry, LoggedNutrition, MealSelection, MaybeMacros, Nutrition, PantryItem, Price, Recipe, Settings, Unit, WeekPlan, Workout } from '../types';
+import { CATEGORIES, DATA_VERSION, DAYS, NUTRIENTS, SLOTS, UNITS } from '../types';
 import { SEED_FOODS, SEED_RECIPES } from '../data/seed';
 
 // ---------------------------------------------------------------------------
@@ -117,13 +117,23 @@ const isDate = (v: unknown): v is string => isStr(v) && /^\d{4}-\d{2}-\d{2}$/.te
 const isSlot = (v: unknown): v is LogEntry['slot'] => isStr(v) && (SLOTS as readonly string[]).includes(v);
 const isCurrency = (v: unknown): v is string => isStr(v) && /^[A-Z]{3}$/.test(v);
 
+const isMaybeAmount = (v: unknown): v is number | null => v === null || isNonNegative(v);
+
+/** Every nutrient key must be present: null (unknown) is stored explicitly, never inferred from absence. */
+function macros(x: Record<string, unknown>, name: string): MaybeMacros {
+  const out = {} as MaybeMacros;
+  for (const k of NUTRIENTS) out[k] = field(x[k], `${name}.${k}`, isMaybeAmount);
+  return out;
+}
+
 function nutrition(v: unknown, name: string): Nutrition {
-  const x = object(v, name, ['per', 'unit', 'kcal', 'protein', 'carbs', 'fat']);
-  return {
-    per: field(x.per, `${name}.per`, isPositive), unit: field(x.unit, `${name}.unit`, isUnit),
-    kcal: field(x.kcal, `${name}.kcal`, isNonNegative), protein: field(x.protein, `${name}.protein`, isNonNegative),
-    carbs: field(x.carbs, `${name}.carbs`, isNonNegative), fat: field(x.fat, `${name}.fat`, isNonNegative),
-  };
+  const x = object(v, name, ['per', 'unit', ...NUTRIENTS]);
+  return { per: field(x.per, `${name}.per`, isPositive), unit: field(x.unit, `${name}.unit`, isUnit), ...macros(x, name) };
+}
+
+function loggedNutrition(v: unknown, name: string): LoggedNutrition {
+  const x = object(v, name, [...NUTRIENTS, 'incomplete']);
+  return { ...macros(x, name), incomplete: field(x.incomplete, `${name}.incomplete`, isBool) };
 }
 
 function price(v: unknown, name: string): Price {
@@ -155,18 +165,20 @@ function food(v: unknown, i: number, version: number): Food {
 
 function logEntry(v: unknown, i: number): LogEntry {
   const name = `log[${i}]`;
-  const base = object(v, name, ['id', 'date', 'slot', 'kind', 'recipeId', 'servings', 'foodId', 'quantity', 'unit']);
+  const shared = ['id', 'date', 'slot', 'kind', 'name', 'nutrition'];
+  const base = object(v, name, [...shared, 'recipeId', 'servings', 'foodId', 'quantity', 'unit']);
   const common = {
     id: field(base.id, `${name}.id`, isName), date: field(base.date, `${name}.date`, isDate),
-    slot: field(base.slot, `${name}.slot`, isSlot),
+    slot: field(base.slot, `${name}.slot`, isSlot), name: field(base.name, `${name}.name`, isName),
+    nutrition: loggedNutrition(base.nutrition, `${name}.nutrition`),
   };
   if (base.kind === 'recipe') {
-    object(v, name, ['id', 'date', 'slot', 'kind', 'recipeId', 'servings']);
+    object(v, name, [...shared, 'recipeId', 'servings']);
     return { ...common, kind: 'recipe', recipeId: field(base.recipeId, `${name}.recipeId`, isName),
       servings: field(base.servings, `${name}.servings`, isPositive) };
   }
   if (base.kind === 'food') {
-    object(v, name, ['id', 'date', 'slot', 'kind', 'foodId', 'quantity', 'unit']);
+    object(v, name, [...shared, 'foodId', 'quantity', 'unit']);
     return { ...common, kind: 'food', foodId: field(base.foodId, `${name}.foodId`, isName),
       quantity: field(base.quantity, `${name}.quantity`, isPositive), unit: field(base.unit, `${name}.unit`, isUnit) };
   }

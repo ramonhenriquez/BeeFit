@@ -60,9 +60,20 @@ export interface Food {
   price?: Price;
 }
 
-export interface Nutrition { per: number; unit: Unit; kcal: number; protein: number; carbs: number; fat: number }
+export const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat'] as const;
+export type NutrientKey = (typeof NUTRIENTS)[number];
+export const NUTRIENT_LABELS: Record<NutrientKey, string> = { kcal: 'Calories', protein: 'Protein', carbs: 'Carbs', fat: 'Fat' };
+export const NUTRIENT_UNITS: Record<NutrientKey, string> = { kcal: 'kcal', protein: 'g', carbs: 'g', fat: 'g' };
+export type Macros = Record<NutrientKey, number>;
+/** null = unknown (not entered), which is different from 0. */
+export type MaybeMacros = Record<NutrientKey, number | null>;
+export interface Nutrition extends MaybeMacros { per: number; unit: Unit }
+/** Values captured when the entry was logged, so later food/recipe edits never change history. */
+export interface LoggedNutrition extends MaybeMacros {
+  /** true when some ingredients had no data for a nutrient: values are a lower bound. */
+  incomplete: boolean;
+}
 export interface Price { amount: number; per: number; unit: Unit }
-export type Macros = Pick<Nutrition, 'kcal' | 'protein' | 'carbs' | 'fat'>;
 
 export interface RecipeIngredient {
   foodId: string;
@@ -130,8 +141,10 @@ export interface PantryItem {
 
 /** Something eaten on a date (YYYY-MM-DD): a recipe portion or a plain food amount. */
 export type LogEntry =
-  | { id: string; date: string; slot: Slot; kind: 'recipe'; recipeId: string; servings: number }
-  | { id: string; date: string; slot: Slot; kind: 'food'; foodId: string; quantity: number; unit: Unit };
+  | (LogBase & { kind: 'recipe'; recipeId: string; servings: number })
+  | (LogBase & { kind: 'food'; foodId: string; quantity: number; unit: Unit });
+/** Consumed meals only; independent of planned meals (week/quick). Name and nutrition are snapshots. */
+interface LogBase { id: string; date: string; slot: Slot; name: string; nutrition: LoggedNutrition }
 
 /** weight is in settings.weightUnit; 0 means bodyweight. */
 export interface WorkoutSet { reps: number; weight: number }
