@@ -1,5 +1,6 @@
-import type { AppData, BodyEntry, Category, Food, Goals, GroceryItem, LogEntry, LoggedNutrition, MealSelection, MaybeMacros, Nutrition, PantryItem, Price, Recipe, Settings, Unit, WeekPlan, Workout } from '../types';
-import { CATEGORIES, DATA_VERSION, DAYS, NUTRIENTS, SLOTS, UNITS } from '../types';
+import type { AppData, BodyEntry, Category, Food, Goals, GroceryItem, LogEntry, LoggedNutrition, MealSelection, MaybeMacros, Nutrition, PantryItem, Price, Recipe, Settings, Unit, WeekPlan, Workout, Exercise, Routine, ActiveWorkout, WorkoutExercise } from '../types';
+import { CATEGORIES, DATA_VERSION, DAYS, EQUIPMENT, MUSCLES, NUTRIENTS, SLOTS, UNITS } from '../types';
+import { SEED_EXERCISES } from '../data/exercises';
 import { SEED_FOODS, SEED_RECIPES } from '../data/seed';
 
 // ---------------------------------------------------------------------------
@@ -58,7 +59,10 @@ export function createDefaultData(): AppData {
     pantry: [],
     settings: { ...DEFAULT_SETTINGS },
     log: [],
+    exercises: SEED_EXERCISES.map((x) => ({ ...x })),
+    routines: [],
     workouts: [],
+    activeWorkout: null,
     body: [],
     goals: { ...DEFAULT_GOALS },
   };
@@ -185,26 +189,83 @@ function logEntry(v: unknown, i: number): LogEntry {
   throw new ImportError(`"${name}.kind" is missing or invalid.`);
 }
 
-function workout(v: unknown, i: number): Workout {
-  const name = `workouts[${i}]`;
-  const x = object(v, name, ['id', 'date', 'name', 'exercises', 'durationMin', 'notes']);
+function exercise(v: unknown, i: number): Exercise {
+  const name = `exercises[${i}]`;
+  const x = object(v, name, ['id', 'name', 'muscle', 'equipment', 'custom']);
   return {
-    id: field(x.id, `${name}.id`, isName), date: field(x.date, `${name}.date`, isDate),
-    name: field(x.name, `${name}.name`, isName),
+    id: field(x.id, `${name}.id`, isName), name: field(x.name, `${name}.name`, isName),
+    muscle: field(x.muscle, `${name}.muscle`, (m): m is Exercise['muscle'] => isStr(m) && (MUSCLES as readonly string[]).includes(m)),
+    equipment: field(x.equipment, `${name}.equipment`, (m): m is Exercise['equipment'] => isStr(m) && (EQUIPMENT as readonly string[]).includes(m)),
+    custom: optional(x.custom, `${name}.custom`, isBool),
+  };
+}
+
+function routine(v: unknown, i: number): Routine {
+  const name = `routines[${i}]`;
+  const x = object(v, name, ['id', 'name', 'notes', 'exercises']);
+  return {
+    id: field(x.id, `${name}.id`, isName), name: field(x.name, `${name}.name`, isName),
+    notes: optional(x.notes, `${name}.notes`, isStr),
     exercises: arr(x.exercises, `${name}.exercises`, (v, j) => {
       const label = `${name}.exercises[${j}]`;
-      const e = object(v, label, ['name', 'sets']);
+      const e = object(v, label, ['exerciseId', 'sets']);
       return {
-        name: field(e.name, `${label}.name`, isName),
+        exerciseId: field(e.exerciseId, `${label}.exerciseId`, isName),
         sets: arr(e.sets, `${label}.sets`, (v, k) => {
           const sl = `${label}.sets[${k}]`;
           const st = object(v, sl, ['reps', 'weight']);
-          return { reps: field(st.reps, `${sl}.reps`, isNonNegative), weight: field(st.weight, `${sl}.weight`, isNonNegative) };
+          return { reps: field(st.reps, `${sl}.reps`, isNonNegative), weight: optional(st.weight, `${sl}.weight`, isNonNegative) };
         }),
       };
     }),
+  };
+}
+
+function sessionExercises<D extends boolean>(v: unknown, name: string, draft: D) {
+  return arr(v, `${name}.exercises`, (v, j) => {
+    const label = `${name}.exercises[${j}]`;
+    const e = object(v, label, ['name', 'exerciseId', 'sets']);
+    return {
+      name: field(e.name, `${label}.name`, isName),
+      exerciseId: optional(e.exerciseId, `${label}.exerciseId`, isName),
+      sets: arr(e.sets, `${label}.sets`, (v, k) => {
+        const sl = `${label}.sets[${k}]`;
+        const st = object(v, sl, draft ? ['reps', 'weight', 'notes', 'done'] : ['reps', 'weight', 'notes']);
+        const set = {
+          reps: field(st.reps, `${sl}.reps`, isNonNegative), weight: field(st.weight, `${sl}.weight`, isNonNegative),
+          notes: optional(st.notes, `${sl}.notes`, isStr),
+        };
+        return draft ? { ...set, done: field(st.done, `${sl}.done`, isBool) } : set;
+      }),
+    };
+  });
+}
+
+const SESSION_KEYS = ['id', 'date', 'name', 'exercises', 'routineId', 'durationMin', 'notes'];
+
+function sessionBase(x: Record<string, unknown>, name: string) {
+  return {
+    id: field(x.id, `${name}.id`, isName), date: field(x.date, `${name}.date`, isDate),
+    name: field(x.name, `${name}.name`, isName),
+    routineId: optional(x.routineId, `${name}.routineId`, isName),
     durationMin: optional(x.durationMin, `${name}.durationMin`, isNonNegative),
     notes: optional(x.notes, `${name}.notes`, isStr),
+  };
+}
+
+function workout(v: unknown, i: number): Workout {
+  const name = `workouts[${i}]`;
+  const x = object(v, name, SESSION_KEYS);
+  return { ...sessionBase(x, name), exercises: sessionExercises(x.exercises, name, false) as WorkoutExercise[] };
+}
+
+function activeWorkout(v: unknown): ActiveWorkout | null {
+  if (v === null) return null;
+  const x = object(v, 'activeWorkout', [...SESSION_KEYS, 'startedAt']);
+  return {
+    ...sessionBase(x, 'activeWorkout'),
+    startedAt: field(x.startedAt, 'activeWorkout.startedAt', isName),
+    exercises: sessionExercises(x.exercises, 'activeWorkout', true) as ActiveWorkout['exercises'],
   };
 }
 
@@ -291,7 +352,7 @@ function pantry(v: unknown, i: number): PantryItem {
 }
 
 const TOP_KEYS_V1 = ['version', 'foods', 'recipes', 'quick', 'week', 'grocery', 'pantry', 'settings', 'lastGeneratedAt'];
-const TOP_KEYS_V2 = [...TOP_KEYS_V1, 'log', 'workouts', 'body', 'goals'];
+const TOP_KEYS_V2 = [...TOP_KEYS_V1, 'log', 'exercises', 'routines', 'workouts', 'activeWorkout', 'body', 'goals'];
 const SETTINGS_KEYS_V1 = ['theme', 'listSource', 'subtractPantry', 'keepManualItems'];
 const SETTINGS_KEYS_V2 = [...SETTINGS_KEYS_V1, 'weightUnit', 'currency'];
 
@@ -336,7 +397,10 @@ export function parseAppData(input: unknown): AppData {
     },
     lastGeneratedAt: optional(input.lastGeneratedAt, 'lastGeneratedAt', isStr),
     log: v === 1 ? [] : arr(input.log, 'log', logEntry),
+    exercises: v === 1 ? SEED_EXERCISES.map((x) => ({ ...x })) : arr(input.exercises, 'exercises', exercise),
+    routines: v === 1 ? [] : arr(input.routines, 'routines', routine),
     workouts: v === 1 ? [] : arr(input.workouts, 'workouts', workout),
+    activeWorkout: v === 1 ? null : activeWorkout(input.activeWorkout),
     body: v === 1 ? [] : arr(input.body, 'body', bodyEntry),
     goals: v === 1 ? { ...DEFAULT_GOALS } : goals(input.goals),
   };

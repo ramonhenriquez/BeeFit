@@ -148,19 +148,49 @@ export type LogEntry =
 /** Consumed meals only; independent of planned meals (week/quick). Name and nutrition are snapshots. */
 interface LogBase { id: string; date: string; slot: Slot; name: string; nutrition: LoggedNutrition }
 
-/** weight is in settings.weightUnit; 0 means bodyweight. */
-export interface WorkoutSet { reps: number; weight: number }
-export interface WorkoutExercise { name: string; sets: WorkoutSet[] }
+export const MUSCLES = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core', 'full_body', 'cardio'] as const;
+export type Muscle = (typeof MUSCLES)[number];
+export const MUSCLE_LABELS: Record<Muscle, string> = {
+  chest: 'Chest', back: 'Back', shoulders: 'Shoulders', arms: 'Arms', legs: 'Legs', glutes: 'Glutes',
+  core: 'Core', full_body: 'Full body', cardio: 'Cardio',
+};
+export const EQUIPMENT = ['barbell', 'dumbbell', 'machine', 'cable', 'kettlebell', 'bodyweight', 'band', 'other'] as const;
+export type Equipment = (typeof EQUIPMENT)[number];
+export const EQUIPMENT_LABELS: Record<Equipment, string> = {
+  barbell: 'Barbell', dumbbell: 'Dumbbell', machine: 'Machine', cable: 'Cable', kettlebell: 'Kettlebell',
+  bodyweight: 'Bodyweight', band: 'Band', other: 'Other',
+};
+
+export interface Exercise { id: string; name: string; muscle: Muscle; equipment: Equipment; custom?: boolean }
+
+/** All stored weights are kilograms; settings.weightUnit only affects display and input. */
+export interface PlannedSet { reps: number; weight?: number }
+export interface RoutineExercise { exerciseId: string; sets: PlannedSet[] }
+/** A reusable plan. Never referenced by completed sessions' values. */
+export interface Routine { id: string; name: string; notes?: string; exercises: RoutineExercise[] }
+
+/** weight in kg; 0 means bodyweight. */
+export interface WorkoutSet { reps: number; weight: number; notes?: string }
+/** name is a snapshot so history survives exercise edits/deletion. */
+export interface WorkoutExercise { name: string; exerciseId?: string; sets: WorkoutSet[] }
+/** A completed session (history). */
 export interface Workout {
   id: string;
   date: string;
   name: string;
   exercises: WorkoutExercise[];
+  /** Routine it was started from, for reference only. */
+  routineId?: string;
   durationMin?: number;
   notes?: string;
 }
+/** The session in progress; sets are ticked off as they are completed. */
+export interface ActiveWorkout extends Omit<Workout, 'exercises'> {
+  exercises: (Omit<WorkoutExercise, 'sets'> & { sets: (WorkoutSet & { done: boolean })[] })[];
+  startedAt: string;
+}
 
-/** Body measurement; weight in settings.weightUnit. */
+/** Body measurement; weight in kg. */
 export interface BodyEntry { id: string; date: string; weight: number }
 
 export interface Goals extends Macros {
@@ -192,7 +222,11 @@ export interface AppData {
   settings: Settings;
   lastGeneratedAt?: string;
   log: LogEntry[];
+  exercises: Exercise[];
+  routines: Routine[];
   workouts: Workout[];
+  /** null when no workout is in progress. */
+  activeWorkout: ActiveWorkout | null;
   body: BodyEntry[];
   goals: Goals;
 }

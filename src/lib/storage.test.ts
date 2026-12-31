@@ -144,7 +144,7 @@ describe('valid v2 data stays unchanged', () => {
 describe('v1 to v2 migration', () => {
   const v1 = () => {
     const d = createDefaultData() as unknown as Record<string, unknown>;
-    const { log: _l, workouts: _w, body: _b, goals: _g, ...rest } = d;
+    const { log: _l, exercises: _e, routines: _r, workouts: _w, activeWorkout: _a, body: _b, goals: _g, ...rest } = d;
     const settings = { ...(rest.settings as Record<string, unknown>) };
     delete settings.weightUnit; delete settings.currency;
     return { ...rest, version: 1, settings } as Record<string, unknown>;
