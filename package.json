@@ -11,14 +11,23 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "test:e2e": "npm run build && playwright test",
-    "build:pages": "tsc --noEmit && vite build --mode pages && node scripts/verify-pages.mjs"
+    "build:pages": "tsc --noEmit && vite build --mode pages && node scripts/verify-pages.mjs",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android",
+    "android:apk": "npm run android:sync && cd android && gradlew assembleDebug",
+    "android:icons": "node scripts/android-icons.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.3",
     "lucide-react": "0.441.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@playwright/test": "1.64.1",
     "@types/react": "18.3.5",
     "@types/react-dom": "18.3.0",

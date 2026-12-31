@@ -119,8 +119,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
     background: color-mix(in srgb, var(--surface-2) 92%, transparent); backdrop-filter: blur(10px);
   }
   .brand { display: none; }
-  .sidebar ul { flex-direction: row; gap: 0; }
-  .sidebar li { flex: 1; }
+  .sidebar ul { flex-direction: row; gap: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .sidebar ul::-webkit-scrollbar { display: none; }
+  .sidebar li { flex: 1 0 4rem; }
   .nav-settings { margin-top: 0; }
   .nav-item { flex-direction: column; gap: 2px; padding: 0.45rem 0.1rem; font-size: 0.7rem; align-items: center; position: relative; }
   .nav-label { display: none; }
