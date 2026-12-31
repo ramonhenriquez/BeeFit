@@ -392,6 +392,22 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
   .set-row { grid-template-columns: 2rem 1fr 1fr 2.5rem 2.5rem; }
   .set-row > input:not([type]) { grid-column: 2 / -1; grid-row: 2; }
 }
+.progress-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1rem; align-items: start; }
+.progress-panel { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.stat-row { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; }
+.stat-row li { display: flex; flex-direction: column; }
+.stat-row strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.body-form { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; }
+.chart { margin: 0; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart-line { fill: none; stroke: var(--basil); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dot { fill: var(--basil); stroke: var(--surface); stroke-width: 2; }
+.chart-hit { fill: transparent; cursor: pointer; outline: none; }
+.chart-hit:focus-visible { stroke: var(--ink); stroke-width: 2; }
+.chart-grid { stroke: var(--line); stroke-width: 1; }
+.chart-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart-axis { fill: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+.chart-tip { color: var(--muted); min-height: 1.4em; }
 .list-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .list { columns: 2 340px; column-gap: 1rem; }
 .aisle { break-inside: avoid; margin-bottom: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 0.9rem 0.6rem 0.4rem 1rem; }

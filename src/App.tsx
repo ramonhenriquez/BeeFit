@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, CalendarDays, Carrot, Dumbbell, Home, NotebookPen, Settings, ShoppingBasket, Warehouse } from 'lucide-react';
+import { BookOpen, CalendarDays, Carrot, Dumbbell, Home, LineChart as ChartIcon, NotebookPen, Settings, ShoppingBasket, Warehouse } from 'lucide-react';
 import { useStore } from './store';
 import { DashboardPage } from './pages/Dashboard';
 import { FoodsPage } from './pages/Foods';
@@ -10,16 +10,18 @@ import { PantryPage } from './pages/Pantry';
 import { SettingsPage } from './pages/Settings';
 import { DiaryPage } from './pages/Diary';
 import { TrainingPage } from './pages/Training';
+import { ProgressPage } from './pages/Progress';
 import { Button } from './components/ui';
 import { BeeMark } from './components/BeeMark';
 import { applyBeeFitTheme, readBeeFitTheme } from './lib/appearance';
 
-export type Page = 'dashboard' | 'diary' | 'training' | 'foods' | 'recipes' | 'planner' | 'shopping' | 'pantry' | 'settings';
+export type Page = 'dashboard' | 'diary' | 'training' | 'progress' | 'foods' | 'recipes' | 'planner' | 'shopping' | 'pantry' | 'settings';
 
 const NAV: { page: Page; label: string; short: string; icon: typeof Home }[] = [
   { page: 'dashboard', label: 'Dashboard', short: 'Home', icon: Home },
   { page: 'diary', label: 'Food diary', short: 'Diary', icon: NotebookPen },
   { page: 'training', label: 'Training', short: 'Train', icon: Dumbbell },
+  { page: 'progress', label: 'Progress', short: 'Progress', icon: ChartIcon },
   { page: 'planner', label: 'Meal planner', short: 'Plan', icon: CalendarDays },
   { page: 'shopping', label: 'Shopping list', short: 'List', icon: ShoppingBasket },
   { page: 'recipes', label: 'Recipes', short: 'Recipes', icon: BookOpen },
@@ -29,7 +31,7 @@ const NAV: { page: Page; label: string; short: string; icon: typeof Home }[] = [
 
 const pageFromHash = (): Page => {
   const h = window.location.hash.replace('#/', '') as Page;
-  return ['dashboard', 'diary', 'training', 'foods', 'recipes', 'planner', 'shopping', 'pantry', 'settings'].includes(h) ? h : 'dashboard';
+  return ['dashboard', 'diary', 'training', 'progress', 'foods', 'recipes', 'planner', 'shopping', 'pantry', 'settings'].includes(h) ? h : 'dashboard';
 };
 
 export function App() {
@@ -102,6 +104,7 @@ export function App() {
         {page === 'dashboard' && <DashboardPage go={go} />}
         {page === 'diary' && <DiaryPage />}
         {page === 'training' && <TrainingPage />}
+        {page === 'progress' && <ProgressPage />}
         {page === 'foods' && <FoodsPage />}
         {page === 'recipes' && <RecipesPage />}
         {page === 'planner' && <PlannerPage tab={plannerTab} setTab={setPlannerTab} goShopping={() => go('shopping')} />}
