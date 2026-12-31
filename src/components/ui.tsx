@@ -77,7 +77,7 @@ export function Field({ label, error, hint, children }: { label: string; error?:
 /** Number input that lets people type freely and reports NaN for blanks. */
 export function NumberInput({ value, onChange, min = 0, step = 'any', ...rest }: {
   value: number | null; onChange: (n: number) => void; min?: number; step?: number | 'any';
-  'aria-label'?: string; className?: string; id?: string;
+  'aria-label'?: string; className?: string; id?: string; placeholder?: string;
 }) {
   const [text, setText] = useState(value === null || Number.isNaN(value) ? '' : String(value));
   useEffect(() => {

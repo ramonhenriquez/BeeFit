@@ -260,10 +260,12 @@ function selections(v: unknown, name: string): MealSelection[] {
   });
 }
 
-function grocery(v: unknown, i: number): GroceryItem {
+const GROCERY_KEYS_V1 = ['id', 'name', 'foodId', 'category', 'quantity', 'unit', 'checked', 'source', 'fromRecipes'];
+
+function grocery(v: unknown, i: number, version: number): GroceryItem {
   const name = `grocery[${i}]`;
-  const x = object(v, name, ['id', 'name', 'foodId', 'category', 'quantity', 'unit', 'checked', 'source', 'fromRecipes']);
-  return {
+  const x = object(v, name, version === 1 ? GROCERY_KEYS_V1 : [...GROCERY_KEYS_V1, 'price']);
+  const out: GroceryItem = {
     id: field(x.id, `${name}.id`, isName), name: field(x.name, `${name}.name`, isName),
     foodId: optional(x.foodId, `${name}.foodId`, isName),
     category: field(x.category, `${name}.category`, isCat),
@@ -274,6 +276,8 @@ function grocery(v: unknown, i: number): GroceryItem {
     fromRecipes: x.fromRecipes === undefined ? undefined
       : arr(x.fromRecipes, `${name}.fromRecipes`, (v, j) => field(v, `${name}.fromRecipes[${j}]`, isStr)),
   };
+  if (x.price !== undefined) out.price = field(x.price, `${name}.price`, isNonNegative);
+  return out;
 }
 
 function pantry(v: unknown, i: number): PantryItem {
@@ -320,7 +324,7 @@ export function parseAppData(input: unknown): AppData {
     version: DATA_VERSION,
     foods: arr(input.foods, 'foods', (x, i) => food(x, i, v)), recipes: arr(input.recipes, 'recipes', recipe),
     quick: selections(input.quick, 'quick'), week,
-    grocery: arr(input.grocery, 'grocery', grocery), pantry: arr(input.pantry, 'pantry', pantry),
+    grocery: arr(input.grocery, 'grocery', (x, i) => grocery(x, i, v)), pantry: arr(input.pantry, 'pantry', pantry),
     settings: {
       theme: field(s.theme, 'settings.theme', isTheme),
       listSource: field(s.listSource, 'settings.listSource', isSource),

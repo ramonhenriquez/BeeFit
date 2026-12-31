@@ -8,6 +8,9 @@ import { formatQuantity } from '../lib/units';
 import { uid } from '../lib/id';
 import { Button, CategorySelect, Chips, EmptyState, IconButton, NumberInput, UnitSelect, useConfirm } from '../components/ui';
 import { useGenerateList } from '../hooks';
+import { budgetLeft, formatMoney, itemCost, listCost, MISSING_LABELS } from '../lib/budget';
+
+const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'MXN'];
 
 function pantrySummary(c: PantryCoverage[]): string {
   const full = c.filter((x) => x.fullyCovered).length;
@@ -62,7 +65,10 @@ function AddItemForm() {
 }
 
 function ItemRow({ item }: { item: GroceryItem }) {
-  const { update } = useStore();
+  const { data, update, foodById } = useStore();
+  const cost = itemCost(item, item.foodId ? foodById.get(item.foodId) : undefined);
+  const cur = data.settings.currency;
+  const est = item.price === undefined ? cost : itemCost({ ...item, price: undefined }, item.foodId ? foodById.get(item.foodId) : undefined);
   const set = (patch: Partial<GroceryItem>) => update((d) => ({ ...d, grocery: d.grocery.map((g) => (g.id === item.id ? { ...g, ...patch } : g)) }));
   return (
     <li className={`item ${item.checked ? 'is-checked' : ''}`}>
@@ -77,6 +83,18 @@ function ItemRow({ item }: { item: GroceryItem }) {
         <NumberInput value={item.quantity} aria-label={`Quantity of ${item.name}`}
           onChange={(n) => set({ quantity: Number.isNaN(n) || n < 0 ? null : n })} />
         <UnitSelect value={item.unit} allowNone onChange={(u) => set({ unit: u })} aria-label={`Unit for ${item.name}`} />
+      </div>
+      <div className="item-price">
+        <NumberInput value={item.price ?? NaN} aria-label={`Price of ${item.name}`} className="price-input"
+          placeholder={est.cost === null ? 'Price?' : est.cost.toFixed(2)}
+          onChange={(n) => update((d) => ({ ...d, grocery: d.grocery.map((g) => {
+            if (g.id !== item.id) return g;
+            const { price: _drop, ...rest } = g;
+            return Number.isNaN(n) || n < 0 ? rest : { ...rest, price: n };
+          }) }))} />
+        <span className={`small ${cost.source === 'missing' ? 'price-missing' : 'muted'}`} data-cost={cost.source}>
+          {cost.source === 'missing' ? MISSING_LABELS[cost.reason!] : `${formatMoney(cost.cost!, cur)}${cost.source === 'estimate' ? ' est.' : ''}`}
+        </span>
       </div>
       <IconButton label={`Remove ${item.name}`} onClick={() => update((d) => ({ ...d, grocery: d.grocery.filter((g) => g.id !== item.id) }))}><X size={16} /></IconButton>
     </li>
@@ -169,6 +187,8 @@ export function ShoppingPage({ goPlanner }: { goPlanner: () => void }) {
 
       <AddItemForm />
 
+      {grocery.length > 0 && <BudgetPanel />}
+
       {grocery.length > 0 && (
         <>
           <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={grocery.length} aria-valuenow={done} aria-label="Items purchased">
@@ -198,5 +218,41 @@ export function ShoppingPage({ goPlanner }: { goPlanner: () => void }) {
         </div>
       )}
     </section>
+  );
+}
+
+function BudgetPanel() {
+  const { data, update, foodById } = useStore();
+  const cur = data.settings.currency;
+  const budget = data.goals.weeklyBudget;
+  const cost = listCost(data.grocery, foodById);
+  const left = budgetLeft(cost, budget);
+  return (
+    <article className="panel budget-panel" aria-label="Estimated cost">
+      <div className="budget-line">
+        <div>
+          <span className="muted small">Estimated total</span>
+          <p className="big-line" data-testid="cost-total">{cost.partial ? '≥ ' : ''}{formatMoney(cost.total, cur)}</p>
+          {cost.missing > 0 && <span className="price-missing small">{cost.missing} item{cost.missing === 1 ? '' : 's'} without a price, not included</span>}
+        </div>
+        <div>
+          <span className="muted small">Weekly budget</span>
+          <p className="big-line" data-testid="budget-left">{left === null ? 'Not set'
+            : left >= 0 ? `${formatMoney(left, cur)} left` : `${formatMoney(-left, cur)} over`}</p>
+          {left !== null && cost.partial && <span className="muted small">Could be less once missing prices are known</span>}
+        </div>
+      </div>
+      <div className="budget-line">
+        <label className="field"><span className="field-label">Weekly budget</span>
+          <NumberInput value={budget ?? NaN} aria-label="Weekly budget"
+            onChange={(n) => update((d) => ({ ...d, goals: { ...d.goals, weeklyBudget: Number.isNaN(n) || n < 0 ? null : n } }))} />
+        </label>
+        <label className="field"><span className="field-label">Currency</span>
+          <select value={cur} onChange={(e) => update((d) => ({ ...d, settings: { ...d.settings, currency: e.target.value } }))}>
+            {(CURRENCIES.includes(cur) ? CURRENCIES : [cur, ...CURRENCIES]).map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+      </div>
+    </article>
   );
 }

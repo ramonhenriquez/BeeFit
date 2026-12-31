@@ -153,8 +153,15 @@ export function mergeGroceryList(
       .filter((i) => i.source === 'generated' && i.checked && i.foodId && i.unit)
       .map((i) => lineKey(i.foodId!, i.unit!)),
   );
+  // Manual price overrides follow the same line through regeneration.
+  const prices = new Map(
+    existing
+      .filter((i) => i.source === 'generated' && i.price !== undefined && i.foodId && i.unit)
+      .map((i) => [lineKey(i.foodId!, i.unit!), i.price!]),
+  );
   const manual = opts.keepManual ? existing.filter((i) => i.source === 'manual') : [];
   const generated: GroceryItem[] = lines.map((l) => ({
+    ...(prices.has(l.key) ? { price: prices.get(l.key) } : {}),
     id: uid(),
     foodId: l.foodId,
     name: l.name,

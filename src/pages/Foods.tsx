@@ -4,6 +4,7 @@ import { useStore } from '../store';
 import type { Category, Food, MaybeMacros, Nutrition, Unit } from '../types';
 import { CATEGORIES, CATEGORY_LABELS, NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS } from '../types';
 import { dimensionOf } from '../lib/units';
+import { formatMoney } from '../lib/budget';
 import { formatQuantity } from '../lib/units';
 import { uid } from '../lib/id';
 import { Button, CategorySelect, Chips, EmptyState, Field, IconButton, Modal, NumberInput, SearchInput, UnitSelect, useConfirm } from '../components/ui';
@@ -24,6 +25,10 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
   const [macros, setMacros] = useState<Record<string, number>>(() =>
     Object.fromEntries(NUTRIENTS.map((k) => [k, n0?.[k] ?? NaN])));
 
+  const [pAmount, setPAmount] = useState(food?.price?.amount ?? NaN);
+  const [pPer, setPPer] = useState(food?.price?.per ?? food?.defaultQuantity ?? 1);
+  const [pUnit, setPUnit] = useState<Unit>(food?.price?.unit ?? food?.defaultUnit ?? 'piece');
+
   const save = () => {
     const e: Record<string, string> = {};
     const n = name.trim();
@@ -33,6 +38,9 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
     const entered = NUTRIENTS.filter((k) => !Number.isNaN(macros[k]));
     for (const k of entered) if (!(macros[k] >= 0)) e[k] = 'Enter 0 or more, or leave blank if unknown.';
     if (entered.length && !(nPer > 0)) e.nPer = 'Enter an amount above 0.';
+    const priced = !Number.isNaN(pAmount);
+    if (priced && !(pAmount >= 0)) e.pAmount = 'Enter 0 or more, or leave blank if unknown.';
+    if (priced && !(pPer > 0)) e.pPer = 'Enter an amount above 0.';
     setErrors(e);
     if (Object.keys(e).length) return;
     let nutrition: Nutrition | undefined;
@@ -43,6 +51,7 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
     }
     const next: Food = { ...food, id: food?.id ?? `f-${uid()}`, name: n, category, defaultQuantity: qty, defaultUnit: unit, notes: notes.trim() || undefined, custom: food ? food.custom : true };
     if (nutrition) next.nutrition = nutrition; else delete next.nutrition;
+    if (priced) next.price = { amount: pAmount, per: pPer, unit: pUnit }; else delete next.price;
     onSave(next);
   };
 
@@ -69,6 +78,14 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
                 <NumberInput value={macros[k]} onChange={(v) => setMacros((m) => ({ ...m, [k]: v }))} />
               </Field>
             ))}
+          </div>
+        </fieldset>
+        <fieldset className="ing-editor">
+          <legend>Price <span className="muted small">(optional; leave blank if unknown)</span></legend>
+          <Field label={`Price (${data.settings.currency})`} error={errors.pAmount}><NumberInput value={pAmount} onChange={setPAmount} /></Field>
+          <div className="row-2">
+            <Field label="Price per amount" error={errors.pPer}><NumberInput value={pPer} onChange={setPPer} /></Field>
+            <Field label="Price per unit"><UnitSelect value={pUnit} onChange={(u) => u && setPUnit(u)} /></Field>
           </div>
         </fieldset>
       </div>
@@ -150,6 +167,7 @@ export function FoodsPage() {
                   <span className="muted small">{f.nutrition
                     ? `Per ${formatQuantity(f.nutrition.per, f.nutrition.unit)}: ${NUTRIENTS.map((k) => `${f.nutrition![k] ?? '?'}${k === 'kcal' ? ' kcal' : `g ${k}`}`).join(', ')}`
                     : 'No nutrition data'}</span>
+                  <span className="muted small">{f.price ? `${formatMoney(f.price.amount, data.settings.currency)} per ${formatQuantity(f.price.per, f.price.unit)}` : 'No price'}</span>
                 </div>
                 <IconButton label={`Edit ${f.name}`} onClick={() => setEditing(f)}><Pencil size={16} /></IconButton>
                 <IconButton label={`Delete ${f.name}`} onClick={() => remove(f)}><Trash2 size={16} /></IconButton>

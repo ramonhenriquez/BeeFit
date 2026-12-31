@@ -14,8 +14,8 @@ test('food nutrition editing, diary logging, totals and preserved history', asyn
   await page.goto('/#/foods');
   await page.getByRole('button', { name: `Edit ${food.name}`, exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Per amount').fill('100');
-  await dialog.getByRole('combobox', { name: 'Per unit' }).selectOption('g');
+  await dialog.getByLabel('Per amount', { exact: true }).fill('100');
+  await dialog.getByRole('combobox', { name: 'Per unit', exact: true }).selectOption('g');
   await dialog.getByLabel('Calories (kcal)').fill('200');
   await dialog.getByLabel('Protein (g)').fill('0');
   await dialog.getByRole('button', { name: 'Save changes' }).click();

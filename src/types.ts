@@ -129,6 +129,8 @@ export interface GroceryItem {
   source: 'generated' | 'manual';
   /** Recipe names that contributed (generated items only). */
   fromRecipes?: string[];
+  /** Manual price override for this whole line, in settings.currency. Absent = use the food's price estimate. */
+  price?: number;
 }
 
 export interface PantryItem {
