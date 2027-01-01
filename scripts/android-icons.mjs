@@ -2,14 +2,9 @@
 // Usage: node scripts/android-icons.mjs   (requires Playwright Chromium: npx playwright install chromium)
 import { chromium } from '@playwright/test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { BG, beeSvg } from './bee-svg.mjs';
 
-const BG = '#FFF4C2';
-const src = readFileSync(new URL('../src/components/BeeMark.tsx', import.meta.url), 'utf8');
-const inner = src.slice(src.indexOf('<path'), src.lastIndexOf('</svg>'))
-  .replace(/strokeWidth=/g, 'stroke-width=').replace(/strokeLinejoin=/g, 'stroke-linejoin=').replace(/strokeLinecap=/g, 'stroke-linecap=');
-const svg = (px, scale, round, bg) => `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 64 64">
-  ${bg ? (round ? `<circle cx="32" cy="32" r="32" fill="${BG}"/>` : `<rect width="64" height="64" rx="12" fill="${BG}"/>`) : ''}
-  <g transform="translate(32 32) scale(${scale}) translate(-32 -32)">${inner}</g></svg>`;
+const svg = (px, scale, round, bg) => beeSvg(px, scale, bg ? (round ? 'round' : 'rounded') : null);
 const sizes = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
 const res = new URL('../android/app/src/main/res/', import.meta.url);
 
