@@ -1,5 +1,5 @@
-import type { AppData, BodyEntry, Category, Food, Goals, GroceryItem, LogEntry, LoggedNutrition, MealSelection, MaybeMacros, Nutrition, PantryItem, Price, Recipe, Settings, Unit, WeekPlan, Workout, Exercise, Routine, ActiveWorkout, WorkoutExercise } from '../types';
-import { CATEGORIES, DATA_VERSION, DAYS, EQUIPMENT, MUSCLES, NUTRIENTS, SLOTS, UNITS } from '../types';
+import type { AppData, BodyEntry, Category, Food, Goals, GroceryItem, LogEntry, LoggedNutrition, MealSelection, MaybeMacros, Nutrition, PantryItem, Price, Recipe, Settings, Unit, WeekPlan, Workout, Exercise, Routine, ActiveWorkout, WorkoutExercise, Extras, ExtraKey, FoodSource, Portion } from '../types';
+import { CATEGORIES, DATA_VERSION, DAYS, DIARY_EXTRAS, EQUIPMENT, EXTRA_NUTRIENTS, MUSCLES, NUTRIENTS, SLOTS, UNITS } from '../types';
 import { SEED_EXERCISES } from '../data/exercises';
 import { SEED_FOODS, SEED_RECIPES } from '../data/seed';
 
@@ -130,14 +130,42 @@ function macros(x: Record<string, unknown>, name: string): MaybeMacros {
   return out;
 }
 
-function nutrition(v: unknown, name: string): Nutrition {
-  const x = object(v, name, ['per', 'unit', ...NUTRIENTS]);
-  return { per: field(x.per, `${name}.per`, isPositive), unit: field(x.unit, `${name}.unit`, isUnit), ...macros(x, name) };
+/** Optional extra nutrients (v3+): only known keys, each a number >= 0. Absent = unknown. */
+function extras(v: unknown, name: string, keys: readonly string[]): Extras {
+  const x = object(v, name, keys);
+  const out: Extras = {};
+  for (const k of Object.keys(x)) out[k as ExtraKey] = field(x[k], `${name}.${k}`, isNonNegative);
+  return out;
 }
 
-function loggedNutrition(v: unknown, name: string): LoggedNutrition {
-  const x = object(v, name, [...NUTRIENTS, 'incomplete']);
-  return { ...macros(x, name), incomplete: field(x.incomplete, `${name}.incomplete`, isBool) };
+function nutrition(v: unknown, name: string, version: number): Nutrition {
+  const x = object(v, name, ['per', 'unit', ...NUTRIENTS, ...(version >= 3 ? ['extra'] : [])]);
+  const out: Nutrition = { per: field(x.per, `${name}.per`, isPositive), unit: field(x.unit, `${name}.unit`, isUnit), ...macros(x, name) };
+  if (x.extra !== undefined) out.extra = extras(x.extra, `${name}.extra`, EXTRA_NUTRIENTS);
+  return out;
+}
+
+function loggedNutrition(v: unknown, name: string, version: number): LoggedNutrition {
+  const x = object(v, name, [...NUTRIENTS, 'incomplete', ...(version >= 3 ? ['extra'] : [])]);
+  const out: LoggedNutrition = { ...macros(x, name), incomplete: field(x.incomplete, `${name}.incomplete`, isBool) };
+  if (x.extra !== undefined) out.extra = extras(x.extra, `${name}.extra`, DIARY_EXTRAS);
+  return out;
+}
+
+function foodSource(v: unknown, name: string): FoodSource {
+  const x = object(v, name, ['dataset', 'fdcId', 'version']);
+  return {
+    dataset: field(x.dataset, `${name}.dataset`, (d): d is FoodSource['dataset'] => d === 'foundation' || d === 'sr_legacy'),
+    fdcId: field(x.fdcId, `${name}.fdcId`, (n): n is number => Number.isInteger(n) && (n as number) > 0),
+    version: field(x.version, `${name}.version`, isName),
+  };
+}
+
+function portions(v: unknown, name: string): Portion[] {
+  return arr(v, name, (p, i) => {
+    const x = object(p, `${name}[${i}]`, ['label', 'grams']);
+    return { label: field(x.label, `${name}[${i}].label`, isName), grams: field(x.grams, `${name}[${i}].grams`, isPositive) };
+  });
 }
 
 function price(v: unknown, name: string): Price {
@@ -150,10 +178,11 @@ function price(v: unknown, name: string): Price {
 
 const FOOD_KEYS_V1 = ['id', 'name', 'category', 'defaultQuantity', 'defaultUnit', 'notes', 'custom'];
 const FOOD_KEYS_V2 = [...FOOD_KEYS_V1, 'nutrition', 'price'];
+const FOOD_KEYS_V3 = [...FOOD_KEYS_V2, 'source', 'favorite', 'portions'];
 
 function food(v: unknown, i: number, version: number): Food {
   const name = `foods[${i}]`;
-  const x = object(v, name, version === 1 ? FOOD_KEYS_V1 : FOOD_KEYS_V2);
+  const x = object(v, name, version === 1 ? FOOD_KEYS_V1 : version === 2 ? FOOD_KEYS_V2 : FOOD_KEYS_V3);
   const out: Food = {
     id: field(x.id, `${name}.id`, isName), name: field(x.name, `${name}.name`, isName),
     category: field(x.category, `${name}.category`, isCat),
@@ -162,19 +191,22 @@ function food(v: unknown, i: number, version: number): Food {
     notes: optional(x.notes, `${name}.notes`, isStr),
     custom: optional(x.custom, `${name}.custom`, isBool),
   };
-  if (x.nutrition !== undefined) out.nutrition = nutrition(x.nutrition, `${name}.nutrition`);
+  if (x.nutrition !== undefined) out.nutrition = nutrition(x.nutrition, `${name}.nutrition`, version);
   if (x.price !== undefined) out.price = price(x.price, `${name}.price`);
+  if (x.source !== undefined) out.source = foodSource(x.source, `${name}.source`);
+  if (x.favorite !== undefined) out.favorite = field(x.favorite, `${name}.favorite`, isBool);
+  if (x.portions !== undefined) out.portions = portions(x.portions, `${name}.portions`);
   return out;
 }
 
-function logEntry(v: unknown, i: number): LogEntry {
+function logEntry(v: unknown, i: number, version: number): LogEntry {
   const name = `log[${i}]`;
   const shared = ['id', 'date', 'slot', 'kind', 'name', 'nutrition'];
   const base = object(v, name, [...shared, 'recipeId', 'servings', 'foodId', 'quantity', 'unit']);
   const common = {
     id: field(base.id, `${name}.id`, isName), date: field(base.date, `${name}.date`, isDate),
     slot: field(base.slot, `${name}.slot`, isSlot), name: field(base.name, `${name}.name`, isName),
-    nutrition: loggedNutrition(base.nutrition, `${name}.nutrition`),
+    nutrition: loggedNutrition(base.nutrition, `${name}.nutrition`, version),
   };
   if (base.kind === 'recipe') {
     object(v, name, [...shared, 'recipeId', 'servings']);
@@ -369,7 +401,7 @@ export function parseAppData(input: unknown): AppData {
   if (isNum(input.version) && input.version > DATA_VERSION) {
     throw new NewerVersionError('This backup was made by a newer version of the app.');
   }
-  if (input.version !== 1 && input.version !== DATA_VERSION) {
+  if (input.version !== 1 && input.version !== 2 && input.version !== DATA_VERSION) {
     throw new ImportError('This backup has an unsupported or missing data version.');
   }
   const v = input.version;
@@ -396,7 +428,7 @@ export function parseAppData(input: unknown): AppData {
       currency: v === 1 ? DEFAULT_SETTINGS.currency : field(s.currency, 'settings.currency', isCurrency),
     },
     lastGeneratedAt: optional(input.lastGeneratedAt, 'lastGeneratedAt', isStr),
-    log: v === 1 ? [] : arr(input.log, 'log', logEntry),
+    log: v === 1 ? [] : arr(input.log, 'log', (x, i) => logEntry(x, i, v)),
     exercises: v === 1 ? SEED_EXERCISES.map((x) => ({ ...x })) : arr(input.exercises, 'exercises', exercise),
     routines: v === 1 ? [] : arr(input.routines, 'routines', routine),
     workouts: v === 1 ? [] : arr(input.workouts, 'workouts', workout),

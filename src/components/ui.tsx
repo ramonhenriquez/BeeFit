@@ -5,6 +5,10 @@ import {
 import { Minus, Plus, Search, X } from 'lucide-react';
 import type { Category, Food, Unit } from '../types';
 import { CATEGORIES, CATEGORY_LABELS, UNITS, UNIT_LABELS } from '../types';
+import { useStore } from '../store';
+import { CATALOG, catalogId, catalogName } from '../lib/catalog';
+
+const CATALOG_PREFIX = 'usda-';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -136,16 +140,32 @@ export function CategorySelect({ value, onChange, ...rest }: { value: Category; 
   );
 }
 
+/**
+ * Pick one of the user's foods, or a USDA catalog food (added to the user's foods on selection).
+ * onChange receives the chosen Food directly, because a just-added food is not in props yet.
+ */
 export function FoodSelect({ foods, value, onChange, ...rest }: {
-  foods: Food[]; value: string; onChange: (id: string) => void; 'aria-label'?: string; className?: string;
+  foods: Food[]; value: string; onChange: (id: string, food: Food | undefined) => void; 'aria-label'?: string; className?: string;
 }) {
+  const { adoptFood } = useStore();
+  const adopted = new Set(foods.map((f) => f.source?.fdcId));
+  const catalog = CATALOG.filter((c) => !adopted.has(c.fdcId) && !foods.some((f) => f.id === catalogId(c.fdcId)));
+  const pick = (id: string) => {
+    const c = id.startsWith(CATALOG_PREFIX) ? catalog.find((x) => catalogId(x.fdcId) === id) : undefined;
+    if (c) { const f = adoptFood(c.fdcId); onChange(f.id, f); } else onChange(id, foods.find((f) => f.id === id));
+  };
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} {...rest}>
+    <select value={value} onChange={(e) => pick(e.target.value)} {...rest}>
       {!value && <option value="">Choose a food…</option>}
       {CATEGORIES.map((c) => {
         const list = foods.filter((f) => f.category === c).sort((a, b) => a.name.localeCompare(b.name));
         if (!list.length) return null;
-        return <optgroup key={c} label={CATEGORY_LABELS[c]}>{list.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</optgroup>;
+        return <optgroup key={c} label={CATEGORY_LABELS[c]}>{list.map((f) => <option key={f.id} value={f.id}>{f.favorite ? '★ ' : ''}{f.name}</option>)}</optgroup>;
+      })}
+      {CATEGORIES.map((c) => {
+        const list = catalog.filter((x) => x.category === c).map((x) => ({ id: catalogId(x.fdcId), name: catalogName(x) })).sort((a, b) => a.name.localeCompare(b.name));
+        if (!list.length) return null;
+        return <optgroup key={`usda-${c}`} label={`USDA · ${CATEGORY_LABELS[c]}`}>{list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</optgroup>;
       })}
     </select>
   );

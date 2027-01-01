@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, Trash2, Warehouse } from 'lucide-react';
 import { useStore } from '../store';
-import type { Unit } from '../types';
+import type { Food, Unit } from '../types';
 import { CATEGORY_LABELS } from '../types';
 import { uid } from '../lib/id';
 import { Button, EmptyState, FoodSelect, IconButton, NumberInput, UnitSelect } from '../components/ui';
@@ -13,9 +13,8 @@ export function PantryPage() {
   const [unit, setUnit] = useState<Unit>('piece');
   const [error, setError] = useState('');
 
-  const pickFood = (id: string) => {
+  const pickFood = (id: string, f: Food | undefined) => {
     setFoodId(id);
-    const f = foodById.get(id);
     if (f) { setUnit(f.defaultUnit); setQty(f.defaultQuantity); }
   };
 

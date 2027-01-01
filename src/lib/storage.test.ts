@@ -151,7 +151,7 @@ describe('v1 to v2 migration', () => {
   };
   it('migrates a valid v1 backup with empty new collections and defaults', () => {
     const parsed = parseAppData(v1());
-    expect(parsed.version).toBe(2);
+    expect(parsed.version).toBe(3);
     expect(parsed.log).toEqual([]); expect(parsed.workouts).toEqual([]); expect(parsed.body).toEqual([]);
     expect(parsed.settings.weightUnit).toBe('kg'); expect(parsed.goals.weeklyBudget).toBeNull();
     expect(parsed.foods).toEqual(createDefaultData().foods);
@@ -160,7 +160,7 @@ describe('v1 to v2 migration', () => {
     const raw = JSON.stringify(v1()); const { session, stored, adapter } = savedSession(raw);
     expect(session.getSnapshot().persistence.kind).toBe('saved'); expect(adapter.save).not.toHaveBeenCalled();
     session.update((d) => ({ ...d, settings: { ...d.settings, theme: 'dark' } }));
-    expect(session.save()).toBe(true); expect(JSON.parse(stored()).version).toBe(2);
+    expect(session.save()).toBe(true); expect(JSON.parse(stored()).version).toBe(3);
   });
   it('still rejects v2-only fields inside v1 data', () => {
     expect(() => parseAppData({ ...v1(), log: [] })).toThrow(/not supported/);

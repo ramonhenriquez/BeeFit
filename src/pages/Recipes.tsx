@@ -10,7 +10,7 @@ import { FoodEditor } from './Foods';
 const EMOJIS = ['🍽️', '🍗', '🍝', '🐟', '🌯', '🍳', '🥣', '🥢', '🍲', '🥗', '🍕', '🍔', '🌮', '🥪', '🍛', '🍜', '🥘', '🍓', '🥕', '🧆'];
 
 function RecipeEditor({ recipe, onSave, onClose }: { recipe?: Recipe; onSave: (r: Recipe) => void; onClose: () => void }) {
-  const { data, update, foodById } = useStore();
+  const { data, update } = useStore();
   const [name, setName] = useState(recipe?.name ?? '');
   const [emoji, setEmoji] = useState(recipe?.emoji ?? '🍽️');
   const [description, setDescription] = useState(recipe?.description ?? '');
@@ -22,8 +22,7 @@ function RecipeEditor({ recipe, onSave, onClose }: { recipe?: Recipe; onSave: (r
   const [newFoodFor, setNewFoodFor] = useState<number | null>(null);
 
   const setIng = (idx: number, patch: Partial<RecipeIngredient>) => setIngs((l) => l.map((x, i) => (i === idx ? { ...x, ...patch } : x)));
-  const pickFood = (idx: number, foodId: string) => {
-    const f = foodById.get(foodId);
+  const pickFood = (idx: number, foodId: string, f: Food | undefined) => {
     setIng(idx, f ? { foodId, quantity: f.defaultQuantity, unit: f.defaultUnit } : { foodId });
   };
 
@@ -75,7 +74,7 @@ function RecipeEditor({ recipe, onSave, onClose }: { recipe?: Recipe; onSave: (r
           {ings.map((i, idx) => (
             <div key={idx} className="ing-row-wrap">
               <div className="ing-row">
-                <FoodSelect foods={data.foods} value={i.foodId} onChange={(id) => pickFood(idx, id)} aria-label={`Ingredient ${idx + 1}`} className="ing-food" />
+                <FoodSelect foods={data.foods} value={i.foodId} onChange={(id, f) => pickFood(idx, id, f)} aria-label={`Ingredient ${idx + 1}`} className="ing-food" />
                 <NumberInput value={i.quantity} onChange={(n) => setIng(idx, { quantity: n })} aria-label={`Amount for ingredient ${idx + 1}`} className="ing-qty" />
                 <UnitSelect value={i.unit} onChange={(u) => u && setIng(idx, { unit: u })} aria-label={`Unit for ingredient ${idx + 1}`} className="ing-unit" />
                 <IconButton label={`Remove ingredient ${idx + 1}`} onClick={() => setIngs((l) => l.filter((_, j) => j !== idx))}><X size={16} /></IconButton>

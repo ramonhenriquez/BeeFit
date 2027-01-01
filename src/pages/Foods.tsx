@@ -1,13 +1,21 @@
 import { useMemo, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { useStore } from '../store';
-import type { Category, Food, MaybeMacros, Nutrition, Unit } from '../types';
-import { CATEGORIES, CATEGORY_LABELS, NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS } from '../types';
+import type { Category, Extras, Food, MaybeMacros, Nutrition, Unit } from '../types';
+import { CATEGORIES, CATEGORY_LABELS, DIARY_EXTRAS, EXTRA_LABELS, EXTRA_NUTRIENTS, EXTRA_UNITS, NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS } from '../types';
+import { catalogName, searchFoods, SOURCE_LABEL, type CatalogFood } from '../lib/catalog';
 import { dimensionOf } from '../lib/units';
 import { formatMoney } from '../lib/budget';
 import { formatQuantity } from '../lib/units';
 import { uid } from '../lib/id';
 import { Button, CategorySelect, Chips, EmptyState, Field, IconButton, Modal, NumberInput, SearchInput, UnitSelect, useConfirm } from '../components/ui';
+
+/** Order-independent comparison of two nutrition records. */
+export function sameNutrition(a: Nutrition | undefined, b: Nutrition | undefined): boolean {
+  if (!a || !b) return a === b;
+  if (a.per !== b.per || a.unit !== b.unit || NUTRIENTS.some((k) => a[k] !== b[k])) return false;
+  return EXTRA_NUTRIENTS.every((k) => a.extra?.[k] === b.extra?.[k]);
+}
 
 export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f: Food) => void; onClose: () => void }) {
   const { data } = useStore();
@@ -24,6 +32,10 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
   // NaN = blank = unknown. Never coerced to 0.
   const [macros, setMacros] = useState<Record<string, number>>(() =>
     Object.fromEntries(NUTRIENTS.map((k) => [k, n0?.[k] ?? NaN])));
+  const [extra, setExtra] = useState<Record<string, number>>(() =>
+    Object.fromEntries(DIARY_EXTRAS.map((k) => [k, n0?.extra?.[k] ?? NaN])));
+  // Other USDA micronutrients are shown read-only and kept as they are.
+  const micros = EXTRA_NUTRIENTS.filter((k) => !(DIARY_EXTRAS as readonly string[]).includes(k) && n0?.extra?.[k] !== undefined);
 
   const [pAmount, setPAmount] = useState(food?.price?.amount ?? NaN);
   const [pPer, setPPer] = useState(food?.price?.per ?? food?.defaultQuantity ?? 1);
@@ -37,6 +49,7 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
     if (!(qty > 0)) e.qty = 'Enter a quantity above 0.';
     const entered = NUTRIENTS.filter((k) => !Number.isNaN(macros[k]));
     for (const k of entered) if (!(macros[k] >= 0)) e[k] = 'Enter 0 or more, or leave blank if unknown.';
+    for (const k of DIARY_EXTRAS) if (!Number.isNaN(extra[k]) && !(extra[k] >= 0)) e[k] = 'Enter 0 or more, or leave blank if unknown.';
     if (entered.length && !(nPer > 0)) e.nPer = 'Enter an amount above 0.';
     const priced = !Number.isNaN(pAmount);
     if (priced && !(pAmount >= 0)) e.pAmount = 'Enter 0 or more, or leave blank if unknown.';
@@ -48,10 +61,16 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
       const m = {} as MaybeMacros;
       for (const k of NUTRIENTS) m[k] = Number.isNaN(macros[k]) ? null : macros[k];
       nutrition = { per: nPer, unit: nUnit, ...m };
+      const ex: Extras = {};
+      for (const k of micros) ex[k] = n0!.extra![k];
+      for (const k of DIARY_EXTRAS) if (!Number.isNaN(extra[k])) ex[k] = extra[k];
+      if (Object.keys(ex).length) nutrition.extra = ex;
     }
     const next: Food = { ...food, id: food?.id ?? `f-${uid()}`, name: n, category, defaultQuantity: qty, defaultUnit: unit, notes: notes.trim() || undefined, custom: food ? food.custom : true };
     if (nutrition) next.nutrition = nutrition; else delete next.nutrition;
     if (priced) next.price = { amount: pAmount, per: pPer, unit: pUnit }; else delete next.price;
+    // Changed values are no longer USDA's: the food keeps its id but becomes the user's own.
+    if (food?.source && !sameNutrition(nutrition, food.nutrition)) { delete next.source; next.custom = true; }
     onSave(next);
   };
 
@@ -68,6 +87,7 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
         <Field label="Notes" hint="Optional, e.g. brand or where to find it."><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
         <fieldset className="ing-editor">
           <legend>Nutrition <span className="muted small">(optional; leave blank if unknown, 0 means none)</span></legend>
+          {food?.source && <p className="muted small">From {SOURCE_LABEL[food.source.dataset]} {food.source.version}, FDC {food.source.fdcId}. Changing these values makes this your own food.</p>}
           <div className="row-2">
             <Field label="Per amount" error={errors.nPer}><NumberInput value={nPer} onChange={setNPer} /></Field>
             <Field label="Per unit"><UnitSelect value={nUnit} onChange={(u) => u && setNUnit(u)} /></Field>
@@ -78,7 +98,15 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
                 <NumberInput value={macros[k]} onChange={(v) => setMacros((m) => ({ ...m, [k]: v }))} />
               </Field>
             ))}
+            {DIARY_EXTRAS.map((k) => (
+              <Field key={k} label={`${EXTRA_LABELS[k]} (${EXTRA_UNITS[k]})`} error={errors[k]}>
+                <NumberInput value={extra[k]} onChange={(v) => setExtra((m) => ({ ...m, [k]: v }))} />
+              </Field>
+            ))}
           </div>
+          {micros.length > 0 && (
+            <p className="muted small">Also per {formatQuantity(n0!.per, n0!.unit)}: {micros.map((k) => `${EXTRA_LABELS[k]} ${n0!.extra![k]} ${EXTRA_UNITS[k]}`).join(', ')}.</p>
+          )}
         </fieldset>
         <fieldset className="ing-editor">
           <legend>Price <span className="muted small">(optional; leave blank if unknown)</span></legend>
@@ -94,16 +122,21 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
 }
 
 export function FoodsPage() {
-  const { data, update, toast } = useStore();
+  const { data, update, toast, adoptFood } = useStore();
   const confirm = useConfirm();
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState<Category | 'all'>('all');
+  const [cat, setCat] = useState<Category | 'all' | 'fav'>('all');
+  const catalogHits = useMemo(() => (q.trim().length >= 2
+    ? searchFoods(q, data.foods, 40).filter((h): h is { kind: 'catalog'; item: CatalogFood } => h.kind === 'catalog').filter((h) => cat === 'all' || h.item.category === cat).slice(0, 12)
+    : []), [q, data.foods, cat]);
+  const toggleFavorite = (f: Food) => update((d) => ({ ...d, foods: d.foods.map((x) => (x.id === f.id ? { ...x, favorite: !x.favorite || undefined } : x)) }));
+  const addFromCatalog = (c: CatalogFood) => { const f = adoptFood(c.fdcId); toast(`Added ${f.name} to your foods.`); };
   const [editing, setEditing] = useState<Food | 'new' | null>(null);
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     return data.foods
-      .filter((f) => (cat === 'all' || f.category === cat) && (!s || f.name.toLowerCase().includes(s) || f.notes?.toLowerCase().includes(s)))
+      .filter((f) => (cat === 'all' || (cat === 'fav' ? f.favorite : f.category === cat)) && (!s || f.name.toLowerCase().includes(s) || f.notes?.toLowerCase().includes(s)))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [data.foods, q, cat]);
 
@@ -148,10 +181,10 @@ export function FoodsPage() {
       <div className="toolbar">
         <SearchInput value={q} onChange={setQ} placeholder="Search foods" />
         <Chips label="Filter by category" value={cat} onChange={setCat}
-          options={[{ value: 'all', label: 'All' }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c].split(',')[0] }))]} />
+          options={[{ value: 'all', label: 'All' }, { value: 'fav', label: '★ Favorites' }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c].split(',')[0] }))]} />
       </div>
 
-      {grouped.length === 0 ? (
+      {grouped.length === 0 && catalogHits.length ? null : grouped.length === 0 ? (
         <EmptyState title="No foods match" action={<Button onClick={() => { setQ(''); setCat('all'); }}>Clear filters</Button>}>
           Try a different search, or add it as a new food.
         </EmptyState>
@@ -162,13 +195,16 @@ export function FoodsPage() {
             {items.map((f) => (
               <li key={f.id} className="food-row">
                 <div className="food-main">
-                  <span className="food-name">{f.name}{f.custom && <span className="tag">Yours</span>}</span>
+                  <span className="food-name">{f.name}{f.source ? <span className="tag">USDA</span> : f.custom && <span className="tag">Yours</span>}</span>
                   <span className="muted small">Usually {formatQuantity(f.defaultQuantity, f.defaultUnit)}{f.notes ? `. ${f.notes}` : ''}</span>
                   <span className="muted small">{f.nutrition
-                    ? `Per ${formatQuantity(f.nutrition.per, f.nutrition.unit)}: ${NUTRIENTS.map((k) => `${f.nutrition![k] ?? '?'}${k === 'kcal' ? ' kcal' : `g ${k}`}`).join(', ')}`
+                    ? `Per ${formatQuantity(f.nutrition.per, f.nutrition.unit)}: ${NUTRIENTS.map((k) => `${f.nutrition![k] ?? '?'}${k === 'kcal' ? ' kcal' : `g ${k}`}`).join(', ')}${DIARY_EXTRAS.filter((k) => f.nutrition!.extra?.[k] !== undefined).map((k) => `, ${f.nutrition!.extra![k]} ${EXTRA_UNITS[k]} ${EXTRA_LABELS[k].toLowerCase()}`).join('')}`
                     : 'No nutrition data'}</span>
                   <span className="muted small">{f.price ? `${formatMoney(f.price.amount, data.settings.currency)} per ${formatQuantity(f.price.per, f.price.unit)}` : 'No price'}</span>
                 </div>
+                <IconButton label={f.favorite ? `Remove ${f.name} from favorites` : `Add ${f.name} to favorites`} aria-pressed={!!f.favorite} onClick={() => toggleFavorite(f)}>
+                  <Star size={16} fill={f.favorite ? 'currentColor' : 'none'} />
+                </IconButton>
                 <IconButton label={`Edit ${f.name}`} onClick={() => setEditing(f)}><Pencil size={16} /></IconButton>
                 <IconButton label={`Delete ${f.name}`} onClick={() => remove(f)}><Trash2 size={16} /></IconButton>
               </li>
@@ -176,6 +212,24 @@ export function FoodsPage() {
           </ul>
         </div>
       ))}
+
+      {catalogHits.length > 0 && (
+        <div className="group">
+          <h2 className="group-title">From the USDA catalog <span className="count">{catalogHits.length}</span></h2>
+          <ul className="food-list">
+            {catalogHits.map(({ item: c }) => (
+              <li key={c.fdcId} className="food-row">
+                <div className="food-main">
+                  <span className="food-name">{catalogName(c)}<span className="tag">USDA</span></span>
+                  <span className="muted small">Per 100 g: {c.n.kcal} kcal, {c.n.protein}g protein, {c.n.carbs}g carbs, {c.n.fat}g fat</span>
+                </div>
+                <Button size="sm" icon={<Plus size={14} />} onClick={() => addFromCatalog(c)} aria-label={`Add ${catalogName(c)} to my foods`}>Add</Button>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">Source: USDA FoodData Central (Foundation Foods and SR Legacy). Values per 100 g; blank nutrients are not reported by USDA.</p>
+        </div>
+      )}
 
       {editing && <FoodEditor food={editing === 'new' ? undefined : editing} onSave={saveFood} onClose={() => setEditing(null)} />}
     </section>

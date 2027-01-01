@@ -40,7 +40,7 @@ describe('recovery-safe loading', () => {
     expect(m.raw()).toBe(raw); expect(m.adapter.save).not.toHaveBeenCalled(); expect(m.adapter.backup).not.toHaveBeenCalled();
   });
   it('distinguishes newer data and never downgrades it', () => {
-    const raw = JSON.stringify({ ...createDefaultData(), version: 3, futureField: 'keep' });
+    const raw = JSON.stringify({ ...createDefaultData(), version: 4, futureField: 'keep' });
     const m = memory(raw); const s = new PersistenceSession(m.adapter);
     expect(s.getSnapshot().persistence).toMatchObject({ kind: 'recovery', reason: 'newer', raw });
     s.save(); expect(m.raw()).toBe(raw);
@@ -131,7 +131,7 @@ describe('saving and explicit replacement', () => {
   it('rejects missing and unsupported versions rather than silently relabeling them', () => {
     expect(() => parseAppData({ ...createDefaultData(), version: undefined })).toThrow(/version/);
     expect(() => parseAppData({ ...createDefaultData(), version: 0 })).toThrow(/version/);
-    expect(() => parseAppData({ ...createDefaultData(), version: 3 })).toThrow(/newer/);
+    expect(() => parseAppData({ ...createDefaultData(), version: 4 })).toThrow(/newer/);
   });
 });
 

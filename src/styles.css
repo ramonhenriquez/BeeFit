@@ -547,3 +547,18 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
 :root[data-theme='dark'][data-gym-theme='midnight-bulk'] { --basil: #9eef4f; --basil-strong: #bdf783; --basil-soft: #243d21; --on-basil: #101c13; --marker: #9eef4f; }
 :root[data-theme='dark'][data-gym-theme='titanium'] { --basil: #78b9ff; --basil-strong: #a6d2ff; --basil-soft: #213c54; --on-basil: #091723; --marker: #78b9ff; }
 :root[data-theme='dark'][data-gym-theme='clean-cut'] { --basil: #74c493; --basil-strong: #93d6ac; --basil-soft: #23382c; --on-basil: #0d1611; --marker: rgba(246, 216, 74, 0.38); }
+
+/* ---------- Food picker (diary) ---------- */
+.pick-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; max-height: 16rem; overflow-y: auto; }
+.pick-item {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.6rem;
+  padding: 0.5rem 0.8rem; text-align: left; cursor: pointer; color: var(--ink);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md);
+}
+.pick-item:hover, .pick-item.is-active { border-color: var(--basil); }
+.pick-item .tag { flex-shrink: 0; }
+.pick-row { display: flex; flex-direction: column; gap: 0.35rem; }
+.food-detail { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.icon-btn[aria-pressed='true'] { color: var(--basil); }
+.form-grid .search { flex: 0 0 auto; max-width: none; }
+.search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }

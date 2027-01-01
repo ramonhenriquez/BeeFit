@@ -58,7 +58,15 @@ export interface Food {
   nutrition?: Nutrition;
   /** Shop price: `amount` buys `per` `unit` (e.g. 3.50 per 1 kg). */
   price?: Price;
+  /** Set when the food was copied from the bundled USDA catalog and its values are unedited. */
+  source?: FoodSource;
+  favorite?: boolean;
+  /** Household measures in grams (from USDA), used as quick serving sizes. */
+  portions?: Portion[];
 }
+
+export interface FoodSource { dataset: 'foundation' | 'sr_legacy'; fdcId: number; version: string }
+export interface Portion { label: string; grams: number }
 
 export const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat'] as const;
 export type NutrientKey = (typeof NUTRIENTS)[number];
@@ -67,11 +75,30 @@ export const NUTRIENT_UNITS: Record<NutrientKey, string> = { kcal: 'kcal', prote
 export type Macros = Record<NutrientKey, number>;
 /** null = unknown (not entered), which is different from 0. */
 export type MaybeMacros = Record<NutrientKey, number | null>;
-export interface Nutrition extends MaybeMacros { per: number; unit: Unit }
+
+/** Nutrients beyond the core four. A key that is absent is unknown; it is never assumed to be 0. */
+export const EXTRA_NUTRIENTS = ['fiber', 'sugar', 'sodium', 'satFat', 'cholesterol', 'potassium', 'calcium', 'iron', 'magnesium', 'zinc', 'vitC', 'vitA', 'vitD', 'vitB12', 'folate'] as const;
+export type ExtraKey = (typeof EXTRA_NUTRIENTS)[number];
+export type Extras = Partial<Record<ExtraKey, number>>;
+export const EXTRA_LABELS: Record<ExtraKey, string> = {
+  fiber: 'Fiber', sugar: 'Sugars', sodium: 'Sodium', satFat: 'Saturated fat', cholesterol: 'Cholesterol', potassium: 'Potassium',
+  calcium: 'Calcium', iron: 'Iron', magnesium: 'Magnesium', zinc: 'Zinc', vitC: 'Vitamin C', vitA: 'Vitamin A (RAE)', vitD: 'Vitamin D',
+  vitB12: 'Vitamin B12', folate: 'Folate (DFE)',
+};
+export const EXTRA_UNITS: Record<ExtraKey, string> = {
+  fiber: 'g', sugar: 'g', sodium: 'mg', satFat: 'g', cholesterol: 'mg', potassium: 'mg', calcium: 'mg', iron: 'mg', magnesium: 'mg',
+  zinc: 'mg', vitC: 'mg', vitA: 'µg', vitD: 'µg', vitB12: 'µg', folate: 'µg',
+};
+/** Extras recorded in diary snapshots and shown in daily totals (and editable in the food editor). */
+export const DIARY_EXTRAS = ['fiber', 'sugar', 'sodium'] as const satisfies readonly ExtraKey[];
+
+export interface Nutrition extends MaybeMacros { per: number; unit: Unit; extra?: Extras }
 /** Values captured when the entry was logged, so later food/recipe edits never change history. */
 export interface LoggedNutrition extends MaybeMacros {
   /** true when some ingredients had no data for a nutrient: values are a lower bound. */
   incomplete: boolean;
+  /** Known DIARY_EXTRAS only; absent keys are unknown. */
+  extra?: Extras;
 }
 export interface Price { amount: number; per: number; unit: Unit }
 
@@ -231,4 +258,4 @@ export interface AppData {
   goals: Goals;
 }
 
-export const DATA_VERSION = 2;
+export const DATA_VERSION = 3;
