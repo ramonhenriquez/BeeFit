@@ -1,5 +1,5 @@
 import raw from '../data/usda-catalog.json';
-import type { Category, Extras, Food, FoodSource, LogEntry } from '../types';
+import type { Category, Extras, Food, FoodSource, LogEntry, Unit } from '../types';
 
 // ---------------------------------------------------------------------------
 // Bundled USDA catalog. It is read-only reference data and never stored as a
@@ -94,4 +94,12 @@ export function recentFoodIds(log: LogEntry[], limit = 6): string[] {
     if (out.length >= limit) break;
   }
   return out;
+}
+
+/** The amount and unit most recently logged for a food, used to suggest the next serving. */
+export function lastServing(log: LogEntry[], foodId: string): { quantity: number; unit: Unit } | null {
+  let best: { date: string; quantity: number; unit: Unit } | null = null;
+  // Later entries win ties on the same date (the log is kept in the order entries were added).
+  for (const e of log) if (e.kind === 'food' && e.foodId === foodId && (!best || e.date >= best.date)) best = { date: e.date, quantity: e.quantity, unit: e.unit };
+  return best && { quantity: best.quantity, unit: best.unit };
 }

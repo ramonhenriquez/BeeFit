@@ -425,7 +425,8 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
 .budget-panel { display: flex; flex-direction: column; gap: 0.75rem; }
 .budget-line { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
 .budget-line .big-line { margin: 0; }
-.item-price { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.item-price { display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; flex: none; }
+.item-price .small { white-space: nowrap; }
 .price-input { width: 5.5rem; min-height: 2.2rem; padding: 0.3rem 0.45rem; text-align: right; }
 .price-missing { color: var(--ink); font-style: italic; }
 .workout-active { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -562,3 +563,38 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
 .icon-btn[aria-pressed='true'] { color: var(--basil); }
 .form-grid .search { flex: 0 0 auto; max-width: none; }
 .search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.toast span { display: flex; align-items: center; gap: 0.9rem; pointer-events: auto; }
+.toast-undo {
+  border: 0; background: none; color: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px;
+  cursor: pointer; min-height: 2.75rem; min-width: 2.75rem; padding: 0 0.25rem; margin: -0.6rem -0.3rem -0.6rem 0;
+}
+.no-results { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; padding: 0.75rem 0.25rem; }
+
+/* ---------- Usability pass ---------- */
+.footer-start { margin-right: auto; }
+.fav-btn[aria-pressed='true'] svg { color: var(--basil); }
+.picker-row.has-servings { display: flex; align-items: center; gap: 0.5rem; }
+.picker-row.has-servings .picker-item { flex: 1; min-width: 0; }
+.picker-count { margin-right: auto; }
+.day-name { display: flex; align-items: center; gap: 0.4rem; }
+.day-copy { margin-left: auto; }
+.notice-inline { padding: 0.6rem 0.8rem; border-radius: var(--r-md); background: var(--basil-soft); color: var(--ink); }
+.danger-text { color: var(--beet); }
+.danger-text:hover:not(:disabled) { background: var(--beet-soft); }
+.day-name { min-height: 2.4rem; }
+
+/* Grocery rows: fixed-width number fields (the generic input rule would otherwise stretch them). */
+.item-qty input, .item-price input { width: 4.6rem; min-height: 2.5rem; padding: 0.3rem 0.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+.item-price input { width: 5.6rem; }
+.item-qty select { width: 5.2rem; min-height: 2.5rem; }
+.item-check { min-height: 2.75rem; }
+@media (max-width: 760px) {
+  .item { grid-template-areas: 'check x' 'qty price'; align-items: center; }
+  .item-qty { padding-left: 1.95rem; }
+  .pantry-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name x' 'qty switch'; align-items: center; row-gap: 0.4rem; }
+  .pantry-row .food-main { grid-area: name; }
+  .pantry-row .item-qty { grid-area: qty; padding-left: 0; }
+  .pantry-row .switch { grid-area: switch; }
+  .pantry-row > .icon-btn { grid-area: x; }
+}
+@media (max-width: 480px) { .modal-foot:has(.footer-start) { flex-wrap: nowrap; gap: 0.35rem; padding-inline: 1rem; } }

@@ -59,8 +59,9 @@ test('food/recipe editing, duplication, deletion, quick planning, grocery editin
   await page.getByLabel('Name', { exact: true }).fill('Edited regression food');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect.poll(async () => (await data(page)).foods.some((f) => f.name === 'Edited regression food')).toBe(true);
-  await page.getByRole('button', { name: 'Delete Edited regression food', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit Edited regression food', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete Edited regression food', exact: true }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: 'Delete', exact: true }).click();
   await expect.poll(async () => (await data(page)).foods.length).toBe(84);
   await go(page, 'settings');
   const expected = JSON.parse(JSON.stringify(await data(page)));
@@ -119,8 +120,9 @@ test('pantry edits, units, stock toggles, zero amounts and removal survive reloa
   await page.getByRole('button', { name: 'Add to pantry', exact: true }).click();
   await expect.poll(async () => (await data(page)).pantry[0]?.quantity).toBe(0);
   expect((await data(page)).pantry[0].available).toBe(false);
-  await go(page, 'foods'); await page.getByRole('button', { name: `Delete ${food.name}`, exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('is used in recipes');
+  await go(page, 'foods'); await page.getByRole('button', { name: `Edit ${food.name}`, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: `Delete ${food.name}`, exact: true }).click();
+  await expect(page.getByRole('dialog').last()).toContainText('is used in recipes');
   await page.getByRole('button', { name: 'OK', exact: true }).click();
   expect((await data(page)).foods.some((f) => f.id === food.id)).toBe(true);
   await page.reload(); await expect(page.getByRole('heading', { name: 'Foods', exact: true })).toBeVisible();

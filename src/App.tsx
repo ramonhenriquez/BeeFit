@@ -39,7 +39,7 @@ const pageFromHash = (): Page => {
 };
 
 export function App() {
-  const { data, toastMsg, persistence, retrySave } = useStore();
+  const { data, toastMsg, toastUndo, persistence, retrySave } = useStore();
   const [page, setPage] = useState<Page>(pageFromHash);
   const [plannerTab, setPlannerTab] = useState<PlannerTab>('week');
 
@@ -119,7 +119,9 @@ export function App() {
         {page === 'pantry' && <PantryPage />}
         {page === 'settings' && <SettingsPage />}
       </main>
-      <div className="toast" role="status" aria-live="polite">{toastMsg && <span key={toastMsg}>{toastMsg}</span>}</div>
+      <div className="toast" role="status" aria-live="polite">
+        {toastMsg && <span key={toastMsg}>{toastMsg}{toastUndo && <button type="button" className="toast-undo" onClick={toastUndo}>Undo</button>}</span>}
+      </div>
     </div>
   );
 }

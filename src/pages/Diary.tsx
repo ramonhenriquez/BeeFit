@@ -4,9 +4,9 @@ import { useStore } from '../store';
 import type { Food, Goals, LogEntry, LoggedNutrition, Macros, Slot, Unit } from '../types';
 import { DIARY_EXTRAS, EXTRA_LABELS, EXTRA_UNITS, NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS, SLOTS, SLOT_LABELS } from '../types';
 import { dayTotals, extraTotals, foodNutrition, formatNutrient, isoDate, logFood, logRecipe, resizeEntry, shiftDate } from '../lib/nutrition';
-import { catalogName, recentFoodIds, searchFoods, SOURCE_LABEL } from '../lib/catalog';
+import { catalogName, lastServing, recentFoodIds, searchFoods, SOURCE_LABEL } from '../lib/catalog';
 import { formatQuantity } from '../lib/units';
-import { Button, Chips, EmptyState, Field, FoodSelect, IconButton, Modal, NumberInput, SearchInput, UnitSelect } from '../components/ui';
+import { Button, Chips, EmptyState, Field, FoodSelect, IconButton, Modal, NoResults, NumberInput, SearchInput, UnitSelect } from '../components/ui';
 
 /** One-line summary of a snapshot; unknown values show as a dash, never 0. */
 export function nutritionLine(n: LoggedNutrition): string {
@@ -28,10 +28,13 @@ function AddEntry({ date, slot: slot0, onClose }: { date: string; slot: Slot; on
   const [error, setError] = useState('');
   const recipes = useMemo(() => [...data.recipes].sort((a, b) => a.name.localeCompare(b.name)), [data.recipes]);
 
+  // Suggest the serving used last time for this food, else its usual quantity.
   const pickFood = (id: string, f: Food | undefined = foodById.get(id)) => {
     setFoodId(id);
-    if (f) { setQty(f.defaultQuantity); setUnit(f.defaultUnit); }
+    const last = lastServing(data.log, id);
+    if (last) { setQty(last.quantity); setUnit(last.unit); } else if (f) { setQty(f.defaultQuantity); setUnit(f.defaultUnit); }
   };
+  const last = foodId ? lastServing(data.log, foodId) : null;
   const selected = foodById.get(foodId);
   const hits = useMemo(() => searchFoods(q, data.foods, 8), [q, data.foods]);
   const favorites = data.foods.filter((f) => f.favorite).sort((a, b) => a.name.localeCompare(b.name));
@@ -96,7 +99,7 @@ function AddEntry({ date, slot: slot0, onClose }: { date: string; slot: Slot; on
                     );
                   })}
                 </ul>
-              ) : <p className="muted small">No foods match. You can add your own on the Foods page.</p>
+              ) : <NoResults query={q} what="foods" onClear={() => setQ('')}>You can add your own on the Foods page.</NoResults>
             ) : <>{quickRow('Favorites', favorites)}{quickRow('Recent', recent)}</>}
             <Field label="Food"><FoodSelect foods={data.foods} value={foodId} onChange={pickFood} /></Field>
             {selected && (
@@ -109,9 +112,10 @@ function AddEntry({ date, slot: slot0, onClose }: { date: string; slot: Slot; on
                 </IconButton>
               </div>
             )}
-            {selected?.portions && (
+            {(selected?.portions || last) && (
               <div className="chips" role="group" aria-label="Serving sizes">
-                {selected.portions.map((p) => (
+                {last && <button type="button" className="chip" onClick={() => { setQty(last.quantity); setUnit(last.unit); }}>Last time · {formatQuantity(last.quantity, last.unit)}</button>}
+                {selected?.portions?.map((p) => (
                   <button key={p.label} type="button" className="chip" onClick={() => { setQty(p.grams); setUnit('g'); }}>{p.label} · {p.grams} g</button>
                 ))}
               </div>
@@ -195,7 +199,7 @@ const amountLabel = (e: LogEntry) => e.kind === 'food'
   : `${e.servings} serving${e.servings === 1 ? '' : 's'}`;
 
 export function DiaryPage() {
-  const { data, update, foodById, recipeById } = useStore();
+  const { data, act, foodById, recipeById } = useStore();
   const [date, setDate] = useState(isoDate);
   const [adding, setAdding] = useState<Slot | null>(null);
   const [editing, setEditing] = useState<LogEntry | null>(null);
@@ -279,7 +283,7 @@ export function DiaryPage() {
                         <span className="muted small">{nutritionLine(n)}</span>
                       </div>
                       <IconButton label={`Edit ${e.name}`} onClick={() => setEditing(e)}><Pencil size={16} /></IconButton>
-                      <IconButton label={`Remove ${e.name}`} onClick={() => update((d) => ({ ...d, log: d.log.filter((x) => x.id !== e.id) }))}><Trash2 size={16} /></IconButton>
+                      <IconButton label={`Remove ${e.name}`} onClick={() => act((d) => ({ ...d, log: d.log.filter((x) => x.id !== e.id) }), `Removed ${e.name}.`)}><Trash2 size={16} /></IconButton>
                     </li>
                   );
                 })}

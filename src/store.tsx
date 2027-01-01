@@ -14,8 +14,11 @@ interface Store {
   readBackup: () => string | null;
   foodById: Map<string, Food>;
   recipeById: Map<string, Recipe>;
-  toast: (msg: string) => void;
+  toast: (msg: string, undo?: () => void) => void;
   toastMsg: string | null;
+  toastUndo: (() => void) | null;
+  /** Apply a reversible change and offer Undo. Undo only applies while nothing else has changed since. */
+  act: (fn: (d: AppData) => AppData, msg: string) => void;
   /** Add a USDA catalog food to the user's foods (once) and return the user's copy. */
   adoptFood: (fdcId: number) => Food;
 }
@@ -26,6 +29,7 @@ export function StoreProvider({ children, adapter = localStorageAdapter }: { chi
   const [session] = useState(() => new PersistenceSession(adapter));
   const { data, persistence } = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastUndo, setToastUndo] = useState<(() => void) | null>(null);
   const toastTimer = useRef<number>();
 
   useEffect(() => {
@@ -58,11 +62,19 @@ export function StoreProvider({ children, adapter = localStorageAdapter }: { chi
   }, [session]);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
-  const toast = useCallback((msg: string) => {
+  const toast = useCallback((msg: string, undo?: () => void) => {
     setToastMsg(msg);
+    setToastUndo(() => (undo ? () => { undo(); setToastMsg(null); setToastUndo(null); } : null));
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToastMsg(null), 2800);
+    toastTimer.current = window.setTimeout(() => { setToastMsg(null); setToastUndo(null); }, undo ? 6000 : 2800);
   }, []);
+  const act = useCallback((fn: (d: AppData) => AppData, msg: string) => {
+    const before = session.getSnapshot().data;
+    session.update(fn);
+    const after = session.getSnapshot().data;
+    if (after === before) return;
+    toast(msg, () => { if (session.getSnapshot().data === after) session.update(() => before); });
+  }, [session, toast]);
 
   const foodById = useMemo(() => new Map(data.foods.map((f) => [f.id, f])), [data.foods]);
   const recipeById = useMemo(() => new Map(data.recipes.map((r) => [r.id, r])), [data.recipes]);
@@ -74,8 +86,8 @@ export function StoreProvider({ children, adapter = localStorageAdapter }: { chi
   const value = useMemo(() => ({
     data, persistence, update: session.update, replaceAll: session.replaceAll,
     retrySave: session.save, retryLoad: session.retryLoad, readBackup: session.readBackup,
-    foodById, recipeById, toast, toastMsg, adoptFood,
-  }), [data, persistence, session, foodById, recipeById, toast, toastMsg, adoptFood]);
+    foodById, recipeById, toast, toastMsg, toastUndo, act, adoptFood,
+  }), [data, persistence, session, foodById, recipeById, toast, toastMsg, toastUndo, act, adoptFood]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
