@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adoptCatalogFood, CATALOG, CATALOG_DATASETS, catalogId, catalogToFood, recentFoodIds, searchFoods } from './catalog';
+import { adoptCatalogFood, CATALOG, CATALOG_DATASETS, catalogId, catalogToFood, foodMatches, recentFoodIds, searchFoods } from './catalog';
 import { createDefaultData, parseAppData } from './storage';
 import { extraTotals, foodNutrition, recipeNutrition } from './nutrition';
 import { CATEGORIES, EXTRA_NUTRIENTS, type Food, type LogEntry, type Recipe } from '../types';
@@ -73,6 +73,8 @@ describe('search and recents', () => {
       const found = searchFoods(c.name, foods).some((h) => (h.kind === 'catalog' ? h.item.fdcId : h.food.source?.fdcId) === c.fdcId);
       expect(found, c.name).toBe(true);
     }
+    const breast = foods.find((f) => f.id === 'chicken-breast')!;
+    expect([foodMatches(breast, ''), foodMatches(breast, 'Chicken'), foodMatches(breast, 'chicken skinless raw'), foodMatches(breast, 'thigh')]).toEqual([true, true, true, false]);
     expect(searchFoods('chicken breast skinless', foods)).toContainEqual({ kind: 'mine', food: expect.objectContaining({ id: 'chicken-breast', name: 'Chicken breast' }) });
   });
 

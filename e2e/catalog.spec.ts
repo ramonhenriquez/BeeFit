@@ -51,6 +51,10 @@ test('USDA catalog: search, serving size, favorites, recents, foods page and rec
   // The starter Broccoli is linked to its USDA record, so the catalog never offers a duplicate.
   await page.getByRole('searchbox', { name: 'Search foods' }).fill('broccoli');
   await expect(page.getByRole('button', { name: 'Add Broccoli (raw) to my foods' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit Broccoli', exact: true })).toBeVisible();
+  // A linked starter food is also found by its USDA name.
+  await page.getByRole('searchbox', { name: 'Search foods' }).fill('chicken breast skinless');
+  await expect(page.getByRole('button', { name: 'Edit Chicken breast', exact: true })).toBeVisible();
 
   // Recipes can use a catalog food straight from the ingredient picker.
   await page.goto('/#/recipes');
