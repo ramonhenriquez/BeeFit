@@ -67,6 +67,15 @@ describe('adding catalog foods', () => {
 });
 
 describe('search and recents', () => {
+  it('finds every catalog food by its name, whether or not it is linked to a starter food', () => {
+    const foods = createDefaultData().foods;
+    for (const c of CATALOG) {
+      const found = searchFoods(c.name, foods).some((h) => (h.kind === 'catalog' ? h.item.fdcId : h.food.source?.fdcId) === c.fdcId);
+      expect(found, c.name).toBe(true);
+    }
+    expect(searchFoods('chicken breast skinless', foods)).toContainEqual({ kind: 'mine', food: expect.objectContaining({ id: 'chicken-breast', name: 'Chicken breast' }) });
+  });
+
   it('finds catalog foods and shows an added one only as the user food', () => {
     const hits = searchFoods('chicken breast', []);
     expect(hits[0]).toMatchObject({ kind: 'catalog' });
