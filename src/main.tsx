@@ -14,3 +14,10 @@ createRoot(document.getElementById('root')!).render(
     </StoreProvider>
   </StrictMode>,
 );
+
+// Offline support for the installable GitHub Pages build only; dev and the Capacitor build never register.
+if (import.meta.env.MODE === 'pages' && import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL, updateViaCache: 'none' }).catch(() => { /* app still works online */ });
+  });
+}

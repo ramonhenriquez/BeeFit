@@ -4,6 +4,9 @@ import { useStore } from '../store';
 import type { ThemePref } from '../types';
 import { createDefaultData, ImportError, parseAppData } from '../lib/storage';
 import { Button, Chips, useConfirm } from '../components/ui';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { applyBeeFitTheme, BEEFIT_THEMES, readBeeFitTheme, type BeeFitTheme } from '../lib/appearance';
 
 // When hosted on claude.ai the page runs in a sandbox where plain download
@@ -15,6 +18,12 @@ declare global {
 }
 
 async function saveFile(filename: string, text: string): Promise<'saved' | 'declined' | 'fallback'> {
+  // Android WebView ignores <a download>, which would silently lose the backup.
+  // Write the file to app cache and hand it to the system share sheet (Files, Drive, email…).
+  if (Capacitor.isNativePlatform()) {
+    const { uri } = await Filesystem.writeFile({ path: filename, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
+    try { await Share.share({ title: filename, files: [uri] }); return 'saved'; } catch { return 'declined'; }
+  }
   try {
     const dl = (await window.claude?.use('downloads')) as DownloadsNs | null | undefined;
     if (dl) {

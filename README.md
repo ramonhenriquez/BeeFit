@@ -73,7 +73,7 @@ src/
 
 ## Recovery and backups
 
-Startup never writes defaults. Missing data opens the normal app; malformed, invalid-schema, unsupported-version and newer-version data open a recovery screen with editing paused. Failed reads also pause replacement until a successful retry. The original raw string can be downloaded as text or copied, including invalid JSON. Previously tolerated partial or malformed backups now require explicit recovery instead of being normalized; valid complete v1 backups remain compatible. Unknown fields are rejected rather than silently removed. No schema migration is introduced. Use the newer Larder version for newer backups when available.
+Startup never writes defaults. Missing data opens the normal app; malformed, invalid-schema, unsupported-version and newer-version data open a recovery screen with editing paused. Failed reads also pause replacement until a successful retry. The original raw string can be downloaded as text or copied, including invalid JSON. Previously tolerated partial or malformed backups now require explicit recovery instead of being normalized; valid complete v1 backups are validated against the v1 schema and migrated explicitly to v2 (new collections start empty; new settings take defaults); nothing is written until the next edit. Unknown fields are rejected rather than silently removed. Use the newer BeeFit version for newer backups when available.
 
 Import/reset requires confirmation. Before replacing an existing saved record, Larder preserves its exact bytes at `larder:recovery:v1`. If the recovery-copy write or replacement fails, the primary `larder:data:v1` record remains intact. Only the latest pre-replacement copy is retained; an explicit later import/reset replaces it. Export an independent file first. Settings can export/copy that previous saved record, which might itself need repair. The recovery copy is in the same browser and is not protection against browser-data clearing or device loss.
 
@@ -103,3 +103,13 @@ Inherited audit limitations remain: vulnerable Vite/Vitest tooling is not upgrad
 See [GitHub Pages setup](docs/GITHUB_PAGES.md) and [beta readiness / recovery PR review](docs/BETA_READINESS.md) before publishing. The deployment workflow validates pull requests and pushes, but publishes only when manually run on `main` after release review.
 
 Use `npm run build:pages` for the `/BeeFit/` site; the existing `npm run build` retains the portable single-file output. Hash navigation stays unchanged. Browser data is local to each device/browser profile and is not synchronized; use Settings JSON export/import for backups and transfers. No application secrets or personal backups belong in the published bundle.
+
+## Android (Capacitor)
+
+The Android app wraps the same single-file production build (`dist/`, hash routing), so it runs fully offline; only the Google Fonts stylesheet needs a network and falls back to system fonts without one.
+
+- `npm run android:sync` builds the web app and copies it into `android/`.
+- `npm run android:open` opens the project in Android Studio; `npm run android:apk` builds a debug APK (needs JDK 21 and the Android SDK).
+- `npm run android:icons` regenerates launcher icons and splash screens from `src/components/BeeMark.tsx`.
+
+Data is stored in the WebView's localStorage for the app origin. Do not change `appId`, `androidScheme` or `hostname` in `capacitor.config.ts` after release: that changes the origin and leaves existing on-device data unreachable. Uninstalling the app or clearing its storage deletes local data, so export backups regularly. On Android, Export opens the system share sheet (save to Files, Drive or email); Import uses the system file picker.

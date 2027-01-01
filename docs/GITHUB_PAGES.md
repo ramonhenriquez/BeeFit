@@ -47,7 +47,16 @@ Data is scoped to the **origin**, not the `/BeeFit/` path. Other apps under the 
 
 The workflow builds source and bundled starter foods/recipes; it does not read visitors' browsers or include their runtime data. Only compiled `dist/` files are uploaded. The build receives no application secrets or personal data, checkout credentials are not retained, and deploy permissions are isolated from PR builds. Never commit personal JSON exports, private notes, credentials, `.env` files or sensitive files in `public/` or `src/`. All compiled code and Vite `VITE_*` values used by client code are public: do not add API secrets there. `.env` patterns are ignored as an additional safeguard, not a secret scanner. Review code and artifact contents before publishing; a file-extension check cannot identify every possible secret or personal string inside allowed code.
 
-The app currently requests Google Fonts, with system font fallbacks. It has no analytics, account backend or service worker in this deployment. Do not promise private hosting or full offline/PWA behavior.
+The app requests Google Fonts online, with system font fallbacks offline. It has no analytics or account backend. Do not promise private hosting.
+
+## Installable PWA (iPhone)
+
+The Pages build only (never `npm run build`, dev or Capacitor) adds `manifest.webmanifest`, icons from `pwa/icons/` (regenerate with `node scripts/pwa-icons.mjs`) and a generated `sw.js`. The artifact check allows exactly these extra files.
+
+- **Offline:** the service worker precaches that build's HTML, JS, CSS and icons. It never touches localStorage. Other-origin requests (fonts, links) go to the network unchanged.
+- **Updates:** each build gets a new cache version. Page loads are network-first, so an online launch gets the latest release, and old caches are deleted. Offline launches use the last cached release.
+- **Install on iPhone:** open `https://ramonhenriquez.github.io/BeeFit/` in Safari → Share → **Add to Home Screen** → Add. Open it once while online, then it works offline.
+- **Data:** iOS keeps the Home Screen app's storage separate from Safari tabs. To move existing data: Settings → Export backup in Safari, then Import in the installed app. Removing the Home Screen app deletes its data, so export first.
 
 ## Troubleshooting and rollback
 
