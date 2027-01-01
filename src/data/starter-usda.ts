@@ -51,13 +51,29 @@ const data: unknown = {
   "fdcId": 747447
  },
  "carrot": {
-  "fdcId": 2258586
+  "fdcId": 2258586,
+  "note": "Raw. 1 piece = 1 medium carrot (61 g, USDA).",
+  "unitWeights": [
+   {
+    "unit": "piece",
+    "grams": 61,
+    "label": "1 medium = 61 g (SR Legacy, FDC 170393)"
+   }
+  ]
  },
  "spinach": {
   "fdcId": 1999633
  },
  "tomato": {
-  "fdcId": 170457
+  "fdcId": 170457,
+  "note": "Red, ripe, raw. 1 piece = 1 medium tomato, 2-3/5\" across (123 g, USDA).",
+  "unitWeights": [
+   {
+    "unit": "piece",
+    "grams": 123,
+    "label": "1 medium whole (2-3/5\" dia) = 123 g (SR Legacy, FDC 170457)"
+   }
+  ]
  },
  "lettuce": {
   "fdcId": 2346389,
@@ -70,7 +86,15 @@ const data: unknown = {
   ]
  },
  "zucchini": {
-  "fdcId": 2685568
+  "fdcId": 2685568,
+  "note": "With skin, raw. 1 piece = 1 medium zucchini (196 g, USDA).",
+  "unitWeights": [
+   {
+    "unit": "piece",
+    "grams": 196,
+    "label": "1 medium = 196 g (SR Legacy, FDC 169291)"
+   }
+  ]
  },
  "sweet-potato": {
   "fdcId": 2346404,
@@ -107,7 +131,15 @@ const data: unknown = {
   "fdcId": 169231
  },
  "green-onion": {
-  "fdcId": 170005
+  "fdcId": 170005,
+  "note": "Tops and bulb, raw. 1 piece = 1 medium green onion, 4-1/8\" long (15 g, USDA).",
+  "unitWeights": [
+   {
+    "unit": "piece",
+    "grams": 15,
+    "label": "1 medium (4-1/8\" long) = 15 g (SR Legacy, FDC 170005)"
+   }
+  ]
  },
  "cilantro": {
   "fdcId": 169997
@@ -123,7 +155,15 @@ const data: unknown = {
   ]
  },
  "lemon": {
-  "fdcId": 167746
+  "fdcId": 167746,
+  "note": "Peeled, raw. 1 piece = 1 lemon, 2-3/8\" across (84 g, USDA).",
+  "unitWeights": [
+   {
+    "unit": "piece",
+    "grams": 84,
+    "label": "1 fruit (2-3/8\" dia) = 84 g (SR Legacy, FDC 167746)"
+   }
+  ]
  },
  "lime": {
   "fdcId": 168155,
@@ -163,7 +203,15 @@ const data: unknown = {
   "note": "Dry, uncooked."
  },
  "tortillas": {
-  "fdcId": 2758996
+  "fdcId": 2758996,
+  "note": "Shelf-stable wheat flour tortilla. 1 piece = 1 tortilla (49 g, USDA; the 7-8\" size in its flour tortilla records).",
+  "unitWeights": [
+   {
+    "unit": "piece",
+    "grams": 49,
+    "label": "1 tortilla = 49 g (SR Legacy, FDC 167535)"
+   }
+  ]
  },
  "rolled-oats": {
   "fdcId": 2346396,
@@ -450,6 +498,69 @@ const data: unknown = {
     "label": "2 tablespoon = 33.9 g (Foundation Foods, FDC 321358)"
    }
   ]
+ },
+ "ground-beef": {
+  "fdcId": 2514743,
+  "note": "Values are for 90% lean / 10% fat ground beef, raw."
+ },
+ "salmon": {
+  "fdcId": 2684441,
+  "note": "Values are for farm-raised Atlantic salmon, raw."
+ },
+ "tofu": {
+  "fdcId": 172475,
+  "note": "Values are for firm tofu made with calcium sulfate, raw."
+ },
+ "turkey-slices": {
+  "fdcId": 2759001,
+  "note": "Values are for oven-roasted sliced turkey lunchmeat. USDA gives no slice weight, so slices count only when logged in grams."
+ },
+ "bell-pepper": {
+  "fdcId": 2258590,
+  "note": "Values are for red bell pepper, raw. USDA peppers range from 74 to 164 g, so a piece counts only when logged in grams."
+ },
+ "potato": {
+  "fdcId": 2346401,
+  "note": "Values are for russet potatoes, peeled, raw."
+ },
+ "apple": {
+  "fdcId": 1750341,
+  "note": "Values are for Gala apples with skin, raw. USDA apples range in size, so a piece counts only when logged in grams."
+ },
+ "bread": {
+  "fdcId": 2758994,
+  "note": "Values are for 100% whole-wheat sliced bread. Slices count only when logged in grams."
+ },
+ "milk": {
+  "fdcId": 746778,
+  "note": "Values are for 2% reduced-fat milk (1 cup = 245 g, USDA)."
+ },
+ "butter": {
+  "fdcId": 173410,
+  "note": "Values are for salted butter.",
+  "unitWeights": [
+   {
+    "unit": "tbsp",
+    "grams": 14.2,
+    "label": "1 tbsp = 14.2 g (SR Legacy, FDC 173410)"
+   }
+  ]
+ },
+ "parmesan": {
+  "fdcId": 325036,
+  "note": "Values are for grated parmesan."
+ },
+ "greek-yogurt": {
+  "fdcId": 330137,
+  "note": "Values are for plain nonfat Greek yogurt."
+ },
+ "mozzarella": {
+  "fdcId": 329370,
+  "note": "Values are for low-moisture part-skim mozzarella."
+ },
+ "dark-chocolate": {
+  "fdcId": 170273,
+  "note": "Values are for dark chocolate with 70-85% cacao."
  }
 };
 export default data;

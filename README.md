@@ -74,8 +74,8 @@ src/
 
 ### Starter food reconciliation
 
-- `scripts/usda/starter-map.mjs` maps 62 of the 84 original starter foods to one catalog record each, plus USDA measures for count and spoon units (e.g. 1 clove garlic = 3 g). The build writes `src/data/starter-usda.ts` and fails if any description or measure is missing from the USDA files.
-- The other 22 foods (e.g. milk, ground beef, salmon, bread, mixed berries) name several materially different USDA foods and are listed in `REVIEW` with the options; count units with several USDA sizes are in `UNIT_REVIEW`. None of these is applied.
+- `scripts/usda/starter-map.mjs` maps 76 of the 84 original starter foods to one catalog record each, plus USDA measures for count and spoon units (e.g. 1 clove garlic = 3 g, 1 piece carrot = 1 medium carrot, 61 g). Where the starter name covers several varieties, the owner chose one and the food's note says what the values represent (e.g. 90% lean ground beef, raw). The build writes `src/data/starter-usda.ts` and fails if any description or measure is missing from the USDA files.
+- The other 8 foods (white fish, mixed and frozen berries, passata, chicken stock, frozen stir-fry vegetables, granola, crackers) are listed in `REVIEW` with the reason; units with several USDA sizes or none (e.g. a bell pepper, a slice of bread, a pinch) are in `UNIT_REVIEW`. None of these is applied.
 - New users get the verified values. Existing users see a "Review" offer on Foods; applying keeps each food's id, name, category, units and price, skips any food they changed, and leaves diary snapshots untouched.
 
 ### Recipe library

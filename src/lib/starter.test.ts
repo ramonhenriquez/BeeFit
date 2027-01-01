@@ -15,15 +15,18 @@ const legacy = (): AppData => ({ ...createDefaultData(), foods: structuredClone(
 describe('starter food reconciliation', () => {
   const map = raw as Record<string, { fdcId: number; unitWeights?: { unit: string; grams: number; label: string }[] }>;
 
-  it('maps 62 starter foods to catalog records, each measure naming its USDA source', () => {
-    expect(Object.keys(map)).toHaveLength(62);
+  it('maps 76 starter foods to catalog records, each measure naming its USDA source', () => {
+    expect(Object.keys(map)).toHaveLength(76);
     for (const [id, m] of Object.entries(map)) {
       expect(SEED_FOODS.some((f) => f.id === id)).toBe(true);
       expect(CATALOG.some((c) => c.fdcId === m.fdcId)).toBe(true);
       for (const w of m.unitWeights ?? []) expect(w.label).toMatch(/\(.+, FDC \d+\)$/);
     }
-    // Ambiguous foods are left for review, not mapped.
-    for (const id of ['ground-beef', 'salmon', 'milk', 'bread', 'berries', 'greek-yogurt', 'chicken-stock']) expect(map[id]).toBeUndefined();
+    // Foods still awaiting a decision are not mapped.
+    for (const id of ['white-fish', 'berries', 'frozen-berries', 'tomato-sauce', 'chicken-stock', 'frozen-veg-mix', 'granola', 'crackers']) expect(map[id]).toBeUndefined();
+    // Approved varieties, each stating what the values represent.
+    expect(map['ground-beef']).toMatchObject({ fdcId: 2514743, note: expect.stringContaining('90% lean / 10% fat ground beef, raw') });
+    expect(map.milk).toMatchObject({ note: expect.stringContaining('2% reduced-fat milk') });
   });
 
   it('keeps id, name, category, units and price; never touches changed foods', () => {
@@ -34,7 +37,7 @@ describe('starter food reconciliation', () => {
     expect(starterFoodUpdate({ ...garlic, name: 'Black garlic' })).toBeNull();
     expect(starterFoodUpdate({ ...garlic, custom: true })).toBeNull();
     expect(starterFoodUpdate({ ...u })).toBeNull();
-    expect(starterFoodUpdate(SEED_FOODS.find((f) => f.id === 'milk')!)).toBeNull();
+    expect(starterFoodUpdate(SEED_FOODS.find((f) => f.id === 'white-fish')!)).toBeNull();
   });
 
   it('converts only through verified measures: volume from a spoon weight, counts never guessed', () => {
@@ -43,7 +46,16 @@ describe('starter food reconciliation', () => {
     expect(foodNutrition(get('olive-oil'), 1, 'tbsp').fat).toBeCloseTo(13.5, 1);
     expect(foodNutrition(get('olive-oil'), 3, 'tsp').fat).toBeCloseTo(13.5, 1); // via the 1 tsp measure
     expect(foodNutrition(get('eggs'), 2, 'piece').kcal).not.toBeNull();
-    expect(foodNutrition(get('tomato'), 1, 'piece').kcal).toBeNull(); // several USDA sizes: left for review
+    // Approved household sizes, each from the USDA record of the same food and named in its label.
+    for (const [id, grams, size] of [['carrot', 61, '1 medium'], ['tomato', 123, '1 medium whole'], ['zucchini', 196, '1 medium'],
+      ['green-onion', 15, '1 medium'], ['lemon', 84, '1 fruit (2-3/8" dia)'], ['tortillas', 49, '1 tortilla']] as const) {
+      expect(get(id).unitWeights, id).toEqual([expect.objectContaining({ unit: 'piece', grams, label: expect.stringContaining(size) })]);
+      expect(get(id).notes, id).toContain(`${grams} g`);
+    }
+    expect(foodNutrition(get('milk'), 236.5882365, 'ml').kcal).toBeCloseTo(get('milk').nutrition!.kcal! * 2.45, 1); // USDA 1 cup (236.6 ml) = 245 g
+    expect(foodNutrition(get('butter'), 1, 'tbsp').kcal).toBeCloseTo(get('butter').nutrition!.kcal! * 0.142, 1); // 1 tbsp = 14.2 g
+    for (const [id, unit] of [['bell-pepper', 'piece'], ['apple', 'piece'], ['bread', 'slice'], ['turkey-slices', 'slice'], ['black-pepper', 'pinch']] as const)
+      expect(foodNutrition(get(id), 1, unit).kcal, id).toBeNull(); // not approved or no USDA weight
     expect(foodNutrition(get('salt'), 1, 'pinch').kcal).toBeNull();
     expect(foodNutrition(get('white-rice'), 100, 'g').kcal).toBeGreaterThan(300); // dry rice, not cooked
   });
@@ -51,7 +63,7 @@ describe('starter food reconciliation', () => {
   it('offers the update only for unchanged starter foods, and logged entries keep their snapshot', () => {
     const d = legacy();
     d.log = [{ id: 'l', date: '2026-12-01', slot: 'lunch', kind: 'food', foodId: 'eggs', name: 'Eggs', quantity: 2, unit: 'piece', nutrition: { kcal: null, protein: null, carbs: null, fat: null, incomplete: false } }];
-    expect(pendingStarterFoods(d.foods)).toHaveLength(62);
+    expect(pendingStarterFoods(d.foods)).toHaveLength(76);
     const after = { ...d, foods: applyStarterNutrition(d.foods) };
     expect(pendingStarterFoods(after.foods)).toHaveLength(0);
     expect(after.log).toEqual(d.log);

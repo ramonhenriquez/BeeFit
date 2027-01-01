@@ -58,12 +58,14 @@ test('existing users: review starter nutrition and add library recipes without l
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Garlic → Garlic, raw');
   await expect(dialog).toContainText('1 clove = 3 g');
-  await dialog.getByRole('button', { name: 'Apply to 62 foods' }).click();
+  await dialog.getByRole('button', { name: 'Apply to 76 foods' }).click();
   await expect.poll(async () => (await data(page)).foods.find((f) => f.id === 'eggs')?.source?.fdcId).toBe(748967);
   let saved = await data(page);
   expect(saved.version).toBe(4);
   expect(saved.foods).toHaveLength(84);
-  expect(saved.foods.find((f) => f.id === 'milk')?.nutrition).toBeUndefined(); // ambiguous: left for review
+  expect(saved.foods.find((f) => f.id === 'white-fish')?.nutrition).toBeUndefined(); // unresolved: left for review
+  expect(saved.foods.find((f) => f.id === 'milk')).toMatchObject({ name: 'Milk', defaultUnit: 'ml', notes: expect.stringContaining('2% reduced-fat milk') });
+  expect(saved.foods.find((f) => f.id === 'carrot')?.notes).toContain('1 piece = 1 medium carrot (61 g, USDA)');
   expect(saved.log).toEqual(legacy.log); // history keeps its snapshot
   await expect(page.getByRole('note')).toHaveCount(0);
 

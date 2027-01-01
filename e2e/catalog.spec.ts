@@ -1,13 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AppData } from '../src/types';
 import { createDefaultData, STORAGE_KEY } from '../src/lib/storage';
+import { SEED_FOODS } from '../src/data/seed';
 
 const data = (page: Page): Promise<AppData> => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
+
+/** Default data with the starter Butter left unlinked (as a user who hasn't applied USDA values), so the catalog offers "Butter, salted". */
+function startData(): AppData {
+  const d = createDefaultData();
+  return { ...d, foods: d.foods.map((f) => (f.id === 'butter' ? structuredClone(SEED_FOODS.find((s) => s.id === 'butter')!) : f)) };
+}
 
 test('USDA catalog: search, serving size, favorites, recents, foods page and recipes without duplicates', async ({ page }) => {
   await page.addInitScript(({ raw, key }) => {
     if (!sessionStorage.getItem('c:seeded')) { localStorage.setItem(key, raw); sessionStorage.setItem('c:seeded', '1'); }
-  }, { raw: JSON.stringify(createDefaultData()), key: STORAGE_KEY });
+  }, { raw: JSON.stringify(startData()), key: STORAGE_KEY });
 
   // Diary: search the catalog, pick a USDA serving size, and see the preview before logging.
   await page.goto('/#/diary');
