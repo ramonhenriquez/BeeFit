@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Routine } from '../types';
 import { createDefaultData, parseAppData } from './storage';
+import { SEED_FOODS, SEED_RECIPES } from '../data/seed';
 import { PersistenceSession } from './persistence';
 import { duplicateRoutine, finishWorkout, formatWeight, fromKg, quickWorkout, startFromRoutine, toKg, volumeKg } from './workouts';
 
@@ -29,7 +30,7 @@ describe('library and routines', () => {
   it('seeds exercises with muscle groups and equipment, and v1 data migrates with them', () => {
     expect(data.exercises.length).toBeGreaterThan(20);
     expect(bench).toMatchObject({ muscle: 'chest', equipment: 'barbell' });
-    const v1 = JSON.parse(JSON.stringify(data));
+    const v1 = JSON.parse(JSON.stringify({ ...data, foods: SEED_FOODS, recipes: SEED_RECIPES }));
     for (const k of ['log', 'exercises', 'routines', 'workouts', 'activeWorkout', 'body', 'goals']) delete v1[k];
     delete v1.settings.weightUnit; delete v1.settings.currency; v1.version = 1;
     const m = parseAppData(v1);

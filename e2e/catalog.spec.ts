@@ -1,13 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AppData } from '../src/types';
 import { createDefaultData, STORAGE_KEY } from '../src/lib/storage';
+import { SEED_FOODS } from '../src/data/seed';
 
 const data = (page: Page): Promise<AppData> => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
+
+/** Default data with the starter Butter left unlinked (as a user who hasn't applied USDA values), so the catalog offers "Butter, salted". */
+function startData(): AppData {
+  const d = createDefaultData();
+  return { ...d, foods: d.foods.map((f) => (f.id === 'butter' ? structuredClone(SEED_FOODS.find((s) => s.id === 'butter')!) : f)) };
+}
 
 test('USDA catalog: search, serving size, favorites, recents, foods page and recipes without duplicates', async ({ page }) => {
   await page.addInitScript(({ raw, key }) => {
     if (!sessionStorage.getItem('c:seeded')) { localStorage.setItem(key, raw); sessionStorage.setItem('c:seeded', '1'); }
-  }, { raw: JSON.stringify(createDefaultData()), key: STORAGE_KEY });
+  }, { raw: JSON.stringify(startData()), key: STORAGE_KEY });
 
   // Diary: search the catalog, pick a USDA serving size, and see the preview before logging.
   await page.goto('/#/diary');
@@ -22,7 +29,7 @@ test('USDA catalog: search, serving size, favorites, recents, foods page and rec
   await dialog.getByRole('button', { name: 'Add to diary' }).click();
   await expect.poll(async () => (await data(page)).log.length).toBe(1);
   let saved = await data(page);
-  expect(saved.version).toBe(3);
+  expect(saved.version).toBe(4);
   expect(saved.log[0]).toMatchObject({ foodId: 'usda-173410', quantity: 113, unit: 'g', nutrition: { kcal: 810.2, fat: 91.6, extra: { sodium: 726.6 } } });
   expect(saved.foods.filter((f) => f.id === 'usda-173410')).toEqual([expect.objectContaining({ favorite: true, source: { dataset: 'sr_legacy', fdcId: 173410, version: '2018-04' } })]);
   await expect(page.getByTestId('extra-totals')).toContainText('Sodium 726.6 mg');
@@ -37,10 +44,13 @@ test('USDA catalog: search, serving size, favorites, recents, foods page and rec
 
   // Foods page: USDA results can be added once; the added food leaves the catalog results.
   await page.goto('/#/foods');
+  await page.getByRole('searchbox', { name: 'Search foods' }).fill('kale');
+  await page.getByRole('button', { name: 'Add Kale (raw) to my foods' }).click();
+  await expect(page.getByRole('button', { name: 'Add Kale (raw) to my foods' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit Kale (raw)', exact: true })).toBeVisible();
+  // The starter Broccoli is linked to its USDA record, so the catalog never offers a duplicate.
   await page.getByRole('searchbox', { name: 'Search foods' }).fill('broccoli');
-  await page.getByRole('button', { name: 'Add Broccoli (raw) to my foods' }).click();
   await expect(page.getByRole('button', { name: 'Add Broccoli (raw) to my foods' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Edit Broccoli (raw)', exact: true })).toBeVisible();
 
   // Recipes can use a catalog food straight from the ingredient picker.
   await page.goto('/#/recipes');

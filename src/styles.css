@@ -598,3 +598,15 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
   .pantry-row > .icon-btn { grid-area: x; }
 }
 @media (max-width: 480px) { .modal-foot:has(.footer-start) { flex-wrap: nowrap; gap: 0.35rem; padding-inline: 1rem; } }
+
+/* ---------- Recipes milestone ---------- */
+.recipe-kcal { display: block; margin-top: 0.3rem; font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scale-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+.scale-row h3 { margin: 0; }
+.tag-editor { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; }
+.tag-editor legend { font-weight: 700; font-size: 0.85rem; margin-bottom: 0.35rem; padding: 0; }
+.review-list { list-style: none; margin: 0.75rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.55rem; }
+.review-list .check { align-items: flex-start; }
+.review-list .check input { margin-top: 0.2rem; }
+.block { display: block; }
+.fav-mark { color: var(--basil); }

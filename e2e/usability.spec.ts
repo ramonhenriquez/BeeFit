@@ -15,14 +15,14 @@ test('foods: favorite star on rows, favorites filter, delete inside the editor w
   await seed(page, d);
   await page.goto('/#/foods');
   const search = page.getByRole('searchbox', { name: 'Search foods' });
-  await search.fill('bacon');
+  await search.fill('crackers');
   await search.press('Enter');
   await expect(search).not.toBeFocused();
   await expect(page).toHaveURL(/#\/foods$/);
-  await expect(page.getByRole('button', { name: 'Delete Bacon', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete Crackers', exact: true })).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Add Bacon to favorites' }).click();
-  await expect(page.getByRole('button', { name: 'Remove Bacon from favorites' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Add Crackers to favorites' }).click();
+  await expect(page.getByRole('button', { name: 'Remove Crackers from favorites' })).toHaveAttribute('aria-pressed', 'true');
   await search.fill('');
   await page.getByRole('radio', { name: /Favorites/ }).click();
   await expect(page.locator('.food-row')).toHaveCount(1);
@@ -30,12 +30,12 @@ test('foods: favorite star on rows, favorites filter, delete inside the editor w
   await expect(page.getByText('No foods match “zzzz”.')).toBeVisible();
   await page.getByRole('button', { name: 'Clear search' }).first().click();
 
-  await page.getByRole('button', { name: 'Edit Bacon', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete Bacon', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit Crackers', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete Crackers', exact: true }).click();
   await page.getByRole('dialog').last().getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect.poll(async () => (await data(page)).foods.some((f) => f.name === 'Bacon')).toBe(false);
+  await expect.poll(async () => (await data(page)).foods.some((f) => f.name === 'Crackers')).toBe(false);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect.poll(async () => (await data(page)).foods.find((f) => f.name === 'Bacon')?.favorite).toBe(true);
+  await expect.poll(async () => (await data(page)).foods.find((f) => f.name === 'Crackers')?.favorite).toBe(true);
 });
 
 test('planner: add several meals at once and copy a day without overwriting', async ({ page }) => {

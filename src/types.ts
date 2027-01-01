@@ -63,10 +63,18 @@ export interface Food {
   favorite?: boolean;
   /** Household measures in grams (from USDA), used as quick serving sizes. */
   portions?: Portion[];
+  /**
+   * Verified gram weights for non-mass units, each taken from a USDA household measure
+   * (e.g. 1 clove = 3 g, 1 tbsp = 13.5 g). A volume entry also converts other volume units.
+   * Units without an entry have no conversion: their nutrition stays unknown.
+   */
+  unitWeights?: UnitWeight[];
 }
 
 export interface FoodSource { dataset: 'foundation' | 'sr_legacy'; fdcId: number; version: string }
 export interface Portion { label: string; grams: number }
+/** `grams` for one `unit`, from the USDA measure named in `label`. */
+export interface UnitWeight { unit: Unit; grams: number; label: string }
 
 export const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat'] as const;
 export type NutrientKey = (typeof NUTRIENTS)[number];
@@ -119,8 +127,15 @@ export interface Recipe {
   instructions?: string;
   prepMinutes?: number;
   custom?: boolean;
-  // Future: favorite?: boolean; tags?: string[]
+  favorite?: boolean;
+  tags?: RecipeTag[];
 }
+
+export const RECIPE_TAGS = ['breakfast', 'main', 'side', 'snack', 'meal-prep'] as const;
+export type RecipeTag = (typeof RECIPE_TAGS)[number];
+export const RECIPE_TAG_LABELS: Record<RecipeTag, string> = {
+  breakfast: 'Breakfast', main: 'Lunch & dinner', side: 'Sides', snack: 'Snacks', 'meal-prep': 'Meal prep',
+};
 
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type Day = (typeof DAYS)[number];
@@ -256,6 +271,8 @@ export interface AppData {
   activeWorkout: ActiveWorkout | null;
   body: BodyEntry[];
   goals: Goals;
+  /** Ids of built-in recipes the user deleted, so new starter recipes are offered without bringing them back. */
+  removedStarters?: string[];
 }
 
-export const DATA_VERSION = 3;
+export const DATA_VERSION = 4;

@@ -16,7 +16,7 @@ test('food/recipe editing, duplication, deletion, quick planning, grocery editin
   await start(page); await go(page, 'recipes');
   const original = (await data(page)).recipes[0];
   await page.getByRole('button', { name: `Duplicate ${original.name}`, exact: true }).click();
-  await expect.poll(async () => (await data(page)).recipes.length).toBe(12);
+  await expect.poll(async () => (await data(page)).recipes.length).toBe(createDefaultData().recipes.length + 1);
   const copy = (await data(page)).recipes.find((recipe) => recipe.name === `${original.name} (copy)`)!;
   await page.getByRole('button', { name: `Edit ${copy.name}`, exact: true }).click();
   await page.getByLabel('Name', { exact: true }).fill('Edited regression recipe');
@@ -62,7 +62,7 @@ test('food/recipe editing, duplication, deletion, quick planning, grocery editin
   await page.getByRole('button', { name: 'Edit Edited regression food', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete Edited regression food', exact: true }).click();
   await page.getByRole('dialog').last().getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect.poll(async () => (await data(page)).foods.length).toBe(84);
+  await expect.poll(async () => (await data(page)).foods.length).toBe(createDefaultData().foods.length);
   await go(page, 'settings');
   const expected = JSON.parse(JSON.stringify(await data(page)));
   const downloadEvent = page.waitForEvent('download');

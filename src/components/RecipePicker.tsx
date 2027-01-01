@@ -28,7 +28,7 @@ export function RecipePicker({ title, confirmLabel, initialRecipeId, initialServ
     const s = q.trim().toLowerCase();
     return data.recipes
       .filter((r) => !s || r.name.toLowerCase().includes(s) || r.description.toLowerCase().includes(s))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || a.name.localeCompare(b.name));
   }, [data.recipes, q]);
 
   const toggle = (id: string) => setPicked((p) => {
@@ -64,7 +64,7 @@ export function RecipePicker({ title, confirmLabel, initialRecipeId, initialServ
                 className={`picker-item ${p ? 'is-selected' : ''}`} onClick={() => toggle(r.id)}>
                 <span className="picker-emoji" aria-hidden>{r.emoji}</span>
                 <span className="picker-text">
-                  <strong>{r.name}</strong>
+                  <strong>{r.favorite && <span className="fav-mark" aria-label="Favorite">★ </span>}{r.name}</strong>
                   <span className="muted small">Serves {r.servings}{r.prepMinutes ? `, ${r.prepMinutes} min` : ''}</span>
                 </span>
                 {p && <Check size={18} aria-hidden />}
