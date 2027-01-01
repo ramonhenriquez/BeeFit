@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createDefaultData, RECOVERY_KEY, STORAGE_KEY } from '../src/lib/storage';
+import { SEED_FOODS, SEED_RECIPES } from '../src/data/seed';
 
 declare global {
   interface Window {
@@ -47,7 +48,8 @@ const downloadText = async (page: Page, name: string) => {
 };
 
 function damagedSnapshot(path: string, value: unknown): string {
-  const data = createDefaultData();
+  // Small base (original starter foods and recipes): only the damaged field matters, and a huge paste is slow to type.
+  const data = { ...createDefaultData(), foods: structuredClone(SEED_FOODS), recipes: structuredClone(SEED_RECIPES) };
   const keys = path.split('.');
   let target = data as unknown as Record<string, unknown>;
   for (const key of keys.slice(0, -1)) target = target[key] as Record<string, unknown>;

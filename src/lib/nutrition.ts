@@ -1,7 +1,8 @@
-import type { Extras, Food, LogEntry, LoggedNutrition, Macros, NutrientKey, Recipe, Slot, Unit } from '../types';
+import type { Extras, Food, LogEntry, LoggedNutrition, Macros, NutrientKey, Recipe, Slot, Unit, UnitWeight } from '../types';
 import { DIARY_EXTRAS, NUTRIENTS } from '../types';
 import { areCompatible, convert } from './units';
 import { uid } from './id';
+import { catalogUnitWeights } from './catalog';
 
 // ---------------------------------------------------------------------------
 // Nutrition maths. null always means "unknown" and is never summed as 0.
@@ -10,11 +11,28 @@ import { uid } from './id';
 const UNKNOWN: LoggedNutrition = { kcal: null, protein: null, carbs: null, fat: null, incomplete: false };
 const round = (n: number) => Math.round(n * 10) / 10;
 
+/** The food's verified unit weights, else those of its unedited USDA record. */
+export function unitWeightsOf(food: Food): UnitWeight[] {
+  return food.unitWeights ?? (food.source ? catalogUnitWeights(food.source.fdcId) : []);
+}
+
+/**
+ * Express an amount in the unit the food's nutrition is given in. Direct when the units are compatible;
+ * otherwise only through a verified gram weight (never a guessed density). null when no conversion exists.
+ */
+export function amountIn(food: Food, quantity: number, unit: Unit, target: Unit): number | null {
+  if (areCompatible(unit, target)) return convert(quantity, unit, target);
+  if (!areCompatible('g', target)) return null;
+  const w = unitWeightsOf(food).find((x) => areCompatible(x.unit, unit));
+  return w ? convert(convert(quantity, unit, w.unit) * w.grams, 'g', target) : null;
+}
+
 /** Nutrition for an amount of a food. Unknown when the food has no data or the unit can't be converted. */
 export function foodNutrition(food: Food | undefined, quantity: number, unit: Unit): LoggedNutrition {
   const n = food?.nutrition;
-  if (!n || !areCompatible(unit, n.unit)) return { ...UNKNOWN };
-  const factor = convert(quantity, unit, n.unit) / n.per;
+  const amount = n && food ? amountIn(food, quantity, unit, n.unit) : null;
+  if (!n || amount === null) return { ...UNKNOWN };
+  const factor = amount / n.per;
   const out: LoggedNutrition = { ...UNKNOWN };
   for (const k of NUTRIENTS) out[k] = n[k] === null ? null : round(n[k]! * factor);
   const extra: Extras = {};

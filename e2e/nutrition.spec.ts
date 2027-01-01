@@ -9,7 +9,7 @@ test('food nutrition editing, diary logging, totals and preserved history', asyn
   await page.addInitScript(({ raw, key }) => {
     if (!sessionStorage.getItem('n:seeded')) { localStorage.setItem(key, raw); sessionStorage.setItem('n:seeded', '1'); }
   }, { raw: JSON.stringify(seed), key: STORAGE_KEY });
-  const food = seed.foods.find((f) => f.defaultUnit === 'g')!;
+  const food = seed.foods.find((f) => f.defaultUnit === 'g' && !f.nutrition)!;
 
   await page.goto('/#/foods');
   await page.getByRole('button', { name: `Edit ${food.name}`, exact: true }).click();

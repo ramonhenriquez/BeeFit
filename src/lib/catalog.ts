@@ -1,5 +1,5 @@
-import raw from '../data/usda-catalog.json';
-import type { Category, Extras, Food, FoodSource, LogEntry, Unit } from '../types';
+import raw from '../data/usda-catalog';
+import type { Category, Extras, Food, FoodSource, LogEntry, Unit, UnitWeight } from '../types';
 
 // ---------------------------------------------------------------------------
 // Bundled USDA catalog. It is read-only reference data and never stored as a
@@ -31,6 +31,29 @@ const DATASET: Record<CatalogFood['dataset'], FoodSource['dataset']> = { ff: 'fo
 export const SOURCE_LABEL: Record<FoodSource['dataset'], string> = { foundation: 'USDA Foundation Foods', sr_legacy: 'USDA SR Legacy' };
 
 export const catalogId = (fdcId: number) => `usda-${fdcId}`;
+
+const VOLUME_WORDS: Record<string, Unit> = { cup: 'cup', cups: 'cup', tbsp: 'tbsp', tablespoon: 'tbsp', tablespoons: 'tbsp', tsp: 'tsp', teaspoon: 'tsp', 'fl oz': 'fl_oz' };
+/**
+ * Volume weights from a USDA household measure that is exactly "<amount> <volume unit>" (e.g. "1 tbsp", "2 tablespoon").
+ * Measures with a modifier ("1 cup, chopped") or a count ("1 medium") are left out: their meaning is not a plain volume.
+ */
+export function volumeWeights(portions: [string, number][] | undefined): UnitWeight[] {
+  const out: UnitWeight[] = [];
+  for (const [label, grams] of portions ?? []) {
+    const m = /^(\d+(?:\.\d+)?) (cups?|tbsp|tablespoons?|tsp|teaspoon|fl oz)$/.exec(label.trim());
+    if (!m) continue;
+    const unit = VOLUME_WORDS[m[2]];
+    if (!out.some((w) => w.unit === unit)) out.push({ unit, grams: Math.round((grams / Number(m[1])) * 1000) / 1000, label: `${label} = ${grams} g` });
+  }
+  // Prefer the smallest measure: it is the one used for spoons of sauces, oils and spices.
+  const order: Unit[] = ['tsp', 'tbsp', 'fl_oz', 'cup'];
+  return out.sort((a, b) => order.indexOf(a.unit) - order.indexOf(b.unit));
+}
+const weightCache = new Map<number, UnitWeight[]>();
+export function catalogUnitWeights(fdcId: number): UnitWeight[] {
+  if (!weightCache.has(fdcId)) weightCache.set(fdcId, volumeWeights(CATALOG.find((c) => c.fdcId === fdcId)?.portions));
+  return weightCache.get(fdcId)!;
+}
 /** Raw foods are labelled; cooked names always say how they were cooked. */
 export const catalogName = (c: CatalogFood) => (c.state === 'raw' ? `${c.name} (raw)` : c.name);
 

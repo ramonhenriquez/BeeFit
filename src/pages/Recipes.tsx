@@ -1,11 +1,31 @@
 import { useMemo, useState } from 'react';
-import { Clock, Copy, ListPlus, Pencil, Plus, Trash2, Users, X } from 'lucide-react';
+import { BookPlus, Clock, Copy, ListPlus, Pencil, Plus, Scale, Star, Trash2, Users, X } from 'lucide-react';
 import { useStore } from '../store';
-import type { Food, Recipe, RecipeIngredient } from '../types';
+import type { Food, LoggedNutrition, Recipe, RecipeIngredient, RecipeTag } from '../types';
+import { RECIPE_TAGS, RECIPE_TAG_LABELS } from '../types';
 import { formatQuantity } from '../lib/units';
 import { uid } from '../lib/id';
-import { Button, EmptyState, Field, FoodSelect, IconButton, Modal, NumberInput, SearchInput, UnitSelect, useConfirm } from '../components/ui';
+import { foodNutrition, recipeNutrition } from '../lib/nutrition';
+import { addLibraryRecipes, recipesToOffer, recipeTags, withRemovedStarter } from '../lib/starter';
+import { Button, Chips, EmptyState, Field, FoodSelect, IconButton, Modal, NoResults, NumberInput, SearchInput, Stepper, UnitSelect, useConfirm } from '../components/ui';
 import { FoodEditor } from './Foods';
+
+/** A recipe counts as high protein at 25 g or more per serving (known values only). */
+export const HIGH_PROTEIN_G = 25;
+type Filter = 'all' | 'fav' | 'protein' | RecipeTag;
+
+const num = (v: number | null, inc: boolean, unit = '') => (v === null ? '—' : `${inc ? '≥ ' : ''}${Math.round(v)}${unit}`);
+/** "420 kcal · 32 g protein", with ≥ when some ingredients have no data and — when nothing is known. */
+export function perServingLine(n: LoggedNutrition) {
+  if (n.kcal === null && n.protein === null) return 'Nutrition unknown';
+  return `${num(n.kcal, n.incomplete)} kcal · ${num(n.protein, n.incomplete, ' g')} protein`;
+}
+
+/** Multiply every ingredient by `factor`, keeping units. */
+export function scaleRecipe(r: Recipe, servings: number): Recipe {
+  const f = servings / r.servings;
+  return { ...r, servings, ingredients: r.ingredients.map((i) => ({ ...i, quantity: Math.round(i.quantity * f * 1000) / 1000 })) };
+}
 
 const EMOJIS = ['🍽️', '🍗', '🍝', '🐟', '🌯', '🍳', '🥣', '🥢', '🍲', '🥗', '🍕', '🍔', '🌮', '🥪', '🍛', '🍜', '🥘', '🍓', '🥕', '🧆'];
 
@@ -17,6 +37,7 @@ function RecipeEditor({ recipe, onSave, onClose }: { recipe?: Recipe; onSave: (r
   const [servings, setServings] = useState(recipe?.servings ?? 2);
   const [prep, setPrep] = useState<number>(recipe?.prepMinutes ?? NaN);
   const [instructions, setInstructions] = useState(recipe?.instructions ?? '');
+  const [tags, setTags] = useState<RecipeTag[]>(recipe ? recipeTags(recipe) : []);
   const [ings, setIngs] = useState<RecipeIngredient[]>(recipe?.ingredients.map((i) => ({ ...i })) ?? []);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [newFoodFor, setNewFoodFor] = useState<number | null>(null);
@@ -42,6 +63,8 @@ function RecipeEditor({ recipe, onSave, onClose }: { recipe?: Recipe; onSave: (r
       id: recipe?.id ?? `r-${uid()}`, name: name.trim(), emoji, description: description.trim(),
       servings: Math.round(servings), ingredients: ings, instructions: instructions.trim() || undefined,
       prepMinutes: Number.isNaN(prep) ? undefined : Math.round(prep), custom: recipe ? recipe.custom : true,
+      ...(recipe?.favorite ? { favorite: true } : {}),
+      ...(tags.length ? { tags: RECIPE_TAGS.filter((t) => tags.includes(t)) } : {}),
     });
   };
 
@@ -89,6 +112,16 @@ function RecipeEditor({ recipe, onSave, onClose }: { recipe?: Recipe; onSave: (r
           </div>
         </fieldset>
 
+        <fieldset className="tag-editor">
+          <legend>Categories</legend>
+          {RECIPE_TAGS.map((t) => (
+            <label key={t} className="check">
+              <input type="checkbox" checked={tags.includes(t)} onChange={(e) => setTags((l) => (e.target.checked ? [...l, t] : l.filter((x) => x !== t)))} />
+              {RECIPE_TAG_LABELS[t]}
+            </label>
+          ))}
+        </fieldset>
+
         <Field label="Instructions" hint="Optional. One step per line."><textarea rows={5} value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
       </div>
       {newFoodFor !== null && <FoodEditor onSave={addFood} onClose={() => setNewFoodFor(null)} />}
@@ -96,20 +129,37 @@ function RecipeEditor({ recipe, onSave, onClose }: { recipe?: Recipe; onSave: (r
   );
 }
 
-function RecipeDetail({ recipe, onClose, onEdit, onQuickAdd }: { recipe: Recipe; onClose: () => void; onEdit: () => void; onQuickAdd: () => void }) {
+function RecipeDetail({ recipe, onClose, onEdit, onQuickAdd, onScale }: {
+  recipe: Recipe; onClose: () => void; onEdit: () => void; onQuickAdd: (servings: number) => void; onScale: (servings: number) => void;
+}) {
   const { foodById } = useStore();
+  const [servings, setServings] = useState(recipe.servings);
+  const factor = servings / recipe.servings;
+  const per = recipeNutrition(recipe, 1, foodById);
+  const unknown = recipe.ingredients.filter((i) => foodNutrition(foodById.get(i.foodId), i.quantity, i.unit).kcal === null);
   const steps = recipe.instructions?.split('\n').map((s) => s.trim()).filter(Boolean) ?? [];
   return (
     <Modal wide title={recipe.name} onClose={onClose}
-      footer={<><Button icon={<Pencil size={16} />} onClick={onEdit}>Edit</Button><Button variant="primary" icon={<ListPlus size={16} />} onClick={onQuickAdd}>Add to quick selection</Button></>}>
+      footer={<>
+        <Button icon={<Pencil size={16} />} onClick={onEdit}>Edit</Button>
+        {servings !== recipe.servings && <Button icon={<Scale size={16} />} onClick={() => onScale(servings)}>Save as {servings} servings</Button>}
+        <Button variant="primary" icon={<ListPlus size={16} />} onClick={() => onQuickAdd(servings)}>Add {servings} to quick selection</Button>
+      </>}>
       <div className="detail">
         <div className="detail-hero" aria-hidden>{recipe.emoji}</div>
         {recipe.description && <p className="lede">{recipe.description}</p>}
         <p className="meta"><Users size={16} aria-hidden /> Serves {recipe.servings}{recipe.prepMinutes ? <><Clock size={16} aria-hidden /> {recipe.prepMinutes} min</> : null}</p>
-        <h3>Ingredients</h3>
+        <p className="meta" data-testid="recipe-nutrition">Per serving: {perServingLine(per)}{per.carbs !== null ? ` · ${num(per.carbs, per.incomplete, ' g')} carbs · ${num(per.fat, per.incomplete, ' g')} fat` : ''}</p>
+        {unknown.length > 0 && (
+          <p className="muted small">Not counted (no nutrition data or no verified weight for the unit): {unknown.map((i) => foodById.get(i.foodId)?.name ?? 'Unknown food').join(', ')}.</p>
+        )}
+        <div className="scale-row">
+          <h3>Ingredients</h3>
+          <div className="picker-servings"><span className="muted">Servings</span><Stepper value={servings} onChange={setServings} label="Recipe servings" /></div>
+        </div>
         <ul className="detail-ings">
           {recipe.ingredients.map((i, idx) => (
-            <li key={idx}><span>{foodById.get(i.foodId)?.name ?? 'Unknown food'}</span><span className="qty">{formatQuantity(i.quantity, i.unit)}</span></li>
+            <li key={idx}><span>{foodById.get(i.foodId)?.name ?? 'Unknown food'}</span><span className="qty">{formatQuantity(Math.round(i.quantity * factor * 100) / 100, i.unit)}</span></li>
           ))}
         </ul>
         {steps.length > 0 && <><h3>Method</h3><ol className="steps">{steps.map((s, i) => <li key={i}>{s}</li>)}</ol></>}
@@ -119,46 +169,59 @@ function RecipeDetail({ recipe, onClose, onEdit, onQuickAdd }: { recipe: Recipe;
 }
 
 export function RecipesPage() {
-  const { data, update, toast } = useStore();
+  const { data, update, act, toast, foodById } = useStore();
   const confirm = useConfirm();
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
   const [editing, setEditing] = useState<Recipe | 'new' | null>(null);
-  const [viewing, setViewing] = useState<Recipe | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const viewing = viewingId ? data.recipes.find((r) => r.id === viewingId) ?? null : null;
 
+  const nutrition = useMemo(() => new Map(data.recipes.map((r) => [r.id, recipeNutrition(r, 1, foodById)])), [data.recipes, foodById]);
+  const offer = useMemo(() => recipesToOffer(data), [data]);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return data.recipes.filter((r) => !s || r.name.toLowerCase().includes(s) || r.description.toLowerCase().includes(s)).sort((a, b) => a.name.localeCompare(b.name));
-  }, [data.recipes, q]);
+    return data.recipes.filter((r) => {
+      if (filter === 'fav' && !r.favorite) return false;
+      if (filter === 'protein' && !((nutrition.get(r.id)?.protein ?? 0) >= HIGH_PROTEIN_G)) return false;
+      if (filter !== 'all' && filter !== 'fav' && filter !== 'protein' && !recipeTags(r).includes(filter)) return false;
+      return !s || r.name.toLowerCase().includes(s) || r.description.toLowerCase().includes(s);
+    }).sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || a.name.localeCompare(b.name));
+  }, [data.recipes, q, filter, nutrition]);
+
+  const toggleFavorite = (r: Recipe) => update((d) => ({ ...d, recipes: d.recipes.map((x) => (x.id === r.id ? { ...x, favorite: !x.favorite || undefined } : x)) }));
+  const addOffered = () => act((d) => addLibraryRecipes(d, recipesToOffer(d)), `Added ${offer.length} recipe${offer.length === 1 ? '' : 's'}.`);
+  const scale = (r: Recipe, servings: number) => act((d) => ({ ...d, recipes: d.recipes.map((x) => (x.id === r.id ? scaleRecipe(x, servings) : x)) }), `${r.name} now serves ${servings}.`);
 
   const save = (r: Recipe) => {
     update((d) => ({ ...d, recipes: d.recipes.some((x) => x.id === r.id) ? d.recipes.map((x) => (x.id === r.id ? r : x)) : [...d.recipes, r] }));
     toast(editing === 'new' ? `Created ${r.name}.` : `Saved ${r.name}.`);
     setEditing(null);
-    if (viewing?.id === r.id) setViewing(r);
+
   };
 
   const duplicate = (r: Recipe) => {
-    const copy: Recipe = { ...r, id: `r-${uid()}`, name: `${r.name} (copy)`, custom: true, ingredients: r.ingredients.map((i) => ({ ...i })) };
+    const copy: Recipe = { ...r, id: `r-${uid()}`, name: `${r.name} (copy)`, custom: true, favorite: undefined, tags: recipeTags(r).length ? [...recipeTags(r)] : undefined, ingredients: r.ingredients.map((i) => ({ ...i })) };
     update((d) => ({ ...d, recipes: [...d.recipes, copy] }));
     toast(`Duplicated as “${copy.name}”.`);
   };
 
   const remove = async (r: Recipe) => {
     if (!(await confirm({ title: `Delete ${r.name}?`, message: 'It will also be removed from your meal plan and quick selection.', confirmLabel: 'Delete', danger: true }))) return;
-    update((d) => {
+    act((d) => {
       const week = structuredClone(d.week);
       for (const day of Object.values(week)) for (const k of Object.keys(day) as (keyof typeof day)[]) day[k] = day[k].filter((m) => m.recipeId !== r.id);
-      return { ...d, recipes: d.recipes.filter((x) => x.id !== r.id), quick: d.quick.filter((m) => m.recipeId !== r.id), week };
-    });
-    toast(`Deleted ${r.name}.`);
+      return withRemovedStarter({ ...d, recipes: d.recipes.filter((x) => x.id !== r.id), quick: d.quick.filter((m) => m.recipeId !== r.id), week }, r.id);
+    }, `Deleted ${r.name}.`);
+    setViewingId(null);
   };
 
-  const quickAdd = (r: Recipe) => {
+  const quickAdd = (r: Recipe, servings = r.servings) => {
     update((d) => {
       const existing = d.quick.find((m) => m.recipeId === r.id);
       return {
         ...d,
-        quick: existing ? d.quick.map((m) => (m === existing ? { ...m, servings: m.servings + r.servings } : m)) : [...d.quick, { id: uid(), recipeId: r.id, servings: r.servings }],
+        quick: existing ? d.quick.map((m) => (m === existing ? { ...m, servings: m.servings + servings } : m)) : [...d.quick, { id: uid(), recipeId: r.id, servings }],
       };
     });
     toast(`Added ${r.name} to your quick selection.`);
@@ -173,17 +236,34 @@ export function RecipesPage() {
         </div>
         <Button variant="primary" icon={<Plus size={18} />} onClick={() => setEditing('new')}>New recipe</Button>
       </header>
+      {offer.length > 0 && (
+        <div className="notice" role="note">
+          <BookPlus size={20} aria-hidden />
+          <div className="notice-body">
+            <strong>{offer.length} new recipe{offer.length === 1 ? '' : 's'} in the built-in library</strong>
+            <p className="small">Breakfasts, meal-prep dinners, sides and snacks with nutrition calculated from USDA ingredients. Your own recipes stay as they are, and recipes you deleted are not brought back.</p>
+          </div>
+          <Button size="sm" variant="primary" onClick={addOffered}>Add recipes</Button>
+        </div>
+      )}
       <div className="toolbar"><SearchInput value={q} onChange={setQ} placeholder="Search recipes" /></div>
+      <Chips label="Filter recipes" value={filter} onChange={setFilter}
+        options={[{ value: 'all', label: 'All' }, { value: 'fav', label: '★ Favorites' }, ...RECIPE_TAGS.map((t) => ({ value: t, label: RECIPE_TAG_LABELS[t] })), { value: 'protein', label: 'High protein' }]} />
 
       {list.length === 0 ? (
-        <EmptyState title={q ? 'No recipes match' : 'No recipes yet'} action={<Button variant="primary" onClick={() => setEditing('new')}>Create a recipe</Button>}>
-          {q ? 'Try another search, or create it.' : 'Create your first recipe to start planning.'}
-        </EmptyState>
+        q.trim() ? <NoResults query={q} what="recipes" onClear={() => setQ('')}>Try another word, or create it as a new recipe.</NoResults>
+          : filter !== 'all' ? (
+            <EmptyState title={filter === 'fav' ? 'No favorite recipes yet' : 'No recipes in this category'} action={<Button onClick={() => setFilter('all')}>Show all recipes</Button>}>
+              {filter === 'fav' ? 'Tap the star on any recipe to keep it here.' : 'Edit a recipe to add it to this category.'}
+            </EmptyState>
+          ) : (
+            <EmptyState title="No recipes yet" action={<Button variant="primary" onClick={() => setEditing('new')}>Create a recipe</Button>}>Create your first recipe to start planning.</EmptyState>
+          )
       ) : (
         <ul className="recipe-grid">
           {list.map((r) => (
             <li key={r.id} className="recipe-card">
-              <button type="button" className="recipe-open" onClick={() => setViewing(r)} aria-label={`View ${r.name}`}>
+              <button type="button" className="recipe-open" onClick={() => setViewingId(r.id)} aria-label={`View ${r.name}`}>
                 <span className="recipe-emoji" aria-hidden>{r.emoji}</span>
                 <span className="recipe-name">{r.name}</span>
                 <span className="recipe-desc">{r.description}</span>
@@ -192,10 +272,14 @@ export function RecipesPage() {
                   {r.prepMinutes ? <span><Clock size={14} aria-hidden /> {r.prepMinutes} min</span> : null}
                   <span>{r.ingredients.length} ingredients</span>
                 </span>
+                <span className="recipe-kcal">{perServingLine(nutrition.get(r.id)!)}{nutrition.get(r.id)!.kcal === null && nutrition.get(r.id)!.protein === null ? '' : ' per serving'}</span>
               </button>
               <div className="recipe-actions">
                 <Button size="sm" variant="ghost" icon={<ListPlus size={16} />} onClick={() => quickAdd(r)}>Quick add</Button>
                 <span className="spacer" />
+                <IconButton label={r.favorite ? `Remove ${r.name} from favorites` : `Add ${r.name} to favorites`} aria-pressed={!!r.favorite} onClick={() => toggleFavorite(r)} className="fav-btn">
+                  <Star size={18} fill={r.favorite ? 'currentColor' : 'none'} />
+                </IconButton>
                 <IconButton label={`Edit ${r.name}`} onClick={() => setEditing(r)}><Pencil size={16} /></IconButton>
                 <IconButton label={`Duplicate ${r.name}`} onClick={() => duplicate(r)}><Copy size={16} /></IconButton>
                 <IconButton label={`Delete ${r.name}`} onClick={() => remove(r)}><Trash2 size={16} /></IconButton>
@@ -205,7 +289,8 @@ export function RecipesPage() {
         </ul>
       )}
 
-      {viewing && !editing && <RecipeDetail recipe={viewing} onClose={() => setViewing(null)} onEdit={() => setEditing(viewing)} onQuickAdd={() => quickAdd(viewing)} />}
+      {viewing && !editing && <RecipeDetail key={`${viewing.id}:${viewing.servings}`} recipe={viewing} onClose={() => setViewingId(null)} onEdit={() => setEditing(viewing)}
+        onQuickAdd={(n) => quickAdd(viewing, n)} onScale={(n) => scale(viewing, n)} />}
       {editing && <RecipeEditor recipe={editing === 'new' ? undefined : editing} onSave={save} onClose={() => setEditing(null)} />}
     </section>
   );

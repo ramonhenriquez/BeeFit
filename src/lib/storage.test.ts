@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AppData } from '../types';
 import { PersistenceSession } from './persistence';
 import { createDefaultData, ImportError, parseAppData, type StorageAdapter } from './storage';
+import { SEED_FOODS, SEED_RECIPES } from '../data/seed';
 
 type Damage = { name: string; path: string; value: unknown };
 const selection = { id: 'meal', recipeId: createDefaultData().recipes[0].id, servings: 3 };
@@ -143,7 +144,8 @@ describe('valid v2 data stays unchanged', () => {
 
 describe('v1 to v2 migration', () => {
   const v1 = () => {
-    const d = createDefaultData() as unknown as Record<string, unknown>;
+    // A v1 backup holds the original starter foods (no nutrition) and the 11 original recipes.
+    const d = { ...createDefaultData(), foods: structuredClone(SEED_FOODS), recipes: structuredClone(SEED_RECIPES) } as unknown as Record<string, unknown>;
     const { log: _l, exercises: _e, routines: _r, workouts: _w, activeWorkout: _a, body: _b, goals: _g, ...rest } = d;
     const settings = { ...(rest.settings as Record<string, unknown>) };
     delete settings.weightUnit; delete settings.currency;
@@ -151,16 +153,16 @@ describe('v1 to v2 migration', () => {
   };
   it('migrates a valid v1 backup with empty new collections and defaults', () => {
     const parsed = parseAppData(v1());
-    expect(parsed.version).toBe(3);
+    expect(parsed.version).toBe(4);
     expect(parsed.log).toEqual([]); expect(parsed.workouts).toEqual([]); expect(parsed.body).toEqual([]);
     expect(parsed.settings.weightUnit).toBe('kg'); expect(parsed.goals.weeklyBudget).toBeNull();
-    expect(parsed.foods).toEqual(createDefaultData().foods);
+    expect(parsed.foods).toEqual(SEED_FOODS);
   });
   it('loads v1 bytes without writing, and saves v2 on the next edit', () => {
     const raw = JSON.stringify(v1()); const { session, stored, adapter } = savedSession(raw);
     expect(session.getSnapshot().persistence.kind).toBe('saved'); expect(adapter.save).not.toHaveBeenCalled();
     session.update((d) => ({ ...d, settings: { ...d.settings, theme: 'dark' } }));
-    expect(session.save()).toBe(true); expect(JSON.parse(stored()).version).toBe(3);
+    expect(session.save()).toBe(true); expect(JSON.parse(stored()).version).toBe(4);
   });
   it('still rejects v2-only fields inside v1 data', () => {
     expect(() => parseAppData({ ...v1(), log: [] })).toThrow(/not supported/);

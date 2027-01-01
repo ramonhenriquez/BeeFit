@@ -41,10 +41,10 @@ describe('bundled USDA catalog', () => {
 describe('adding catalog foods', () => {
   it('creates a valid v3 food that round-trips through backups', () => {
     const data = createDefaultData();
-    const { foods, food } = adoptCatalogFood(data.foods, 171413);
-    expect(food).toMatchObject({ id: 'usda-171413', source: { dataset: 'sr_legacy', fdcId: 171413, version: '2018-04' }, defaultUnit: 'g' });
+    const { foods, food } = adoptCatalogFood(data.foods, 174370);
+    expect(food).toMatchObject({ id: 'usda-174370', source: { dataset: 'sr_legacy', fdcId: 174370, version: '2018-04' }, defaultUnit: 'g' });
     const parsed = parseAppData(JSON.parse(JSON.stringify({ ...data, foods })));
-    expect(parsed.foods.find((f) => f.id === 'usda-171413')).toEqual(food);
+    expect(parsed.foods.find((f) => f.id === 'usda-174370')).toEqual(food);
   });
 
   it('every catalog food is a valid stored food', () => {

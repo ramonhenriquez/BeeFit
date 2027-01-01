@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { Database, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { useStore } from '../store';
 import type { Category, Extras, Food, MaybeMacros, Nutrition, Unit } from '../types';
 import { CATEGORIES, CATEGORY_LABELS, DIARY_EXTRAS, EXTRA_LABELS, EXTRA_NUTRIENTS, EXTRA_UNITS, NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS } from '../types';
@@ -8,6 +8,8 @@ import { dimensionOf } from '../lib/units';
 import { formatMoney } from '../lib/budget';
 import { formatQuantity } from '../lib/units';
 import { uid } from '../lib/id';
+import { CATALOG } from '../lib/catalog';
+import { pendingStarterFoods, starterFoodUpdate } from '../lib/starter';
 import { Button, CategorySelect, Chips, EmptyState, Field, IconButton, Modal, NoResults, NumberInput, SearchInput, UnitSelect, useConfirm } from '../components/ui';
 
 /** Order-independent comparison of two nutrition records. */
@@ -91,6 +93,7 @@ export function FoodEditor({ food, onSave, onClose, onDelete }: { food?: Food; o
         <fieldset className="ing-editor">
           <legend>Nutrition <span className="muted small">(optional; leave blank if unknown, 0 means none)</span></legend>
           {food?.source && <p className="muted small">From {SOURCE_LABEL[food.source.dataset]} {food.source.version}, FDC {food.source.fdcId}. Changing these values makes this your own food.</p>}
+          {food?.unitWeights?.length ? <p className="muted small" data-testid="unit-weights">Verified unit weights: {food.unitWeights.map((w) => `1 ${formatQuantity(null, w.unit)} = ${w.grams} g`).join(', ')} (from USDA household measures).</p> : null}
           <div className="row-2">
             <Field label="Per amount" error={errors.nPer}><NumberInput value={nPer} onChange={setNPer} /></Field>
             <Field label="Per unit"><UnitSelect value={nUnit} onChange={(u) => u && setNUnit(u)} /></Field>
@@ -124,6 +127,35 @@ export function FoodEditor({ food, onSave, onClose, onDelete }: { food?: Food; o
   );
 }
 
+/** Review verified USDA values for unchanged starter foods and apply the chosen ones. */
+function StarterReview({ foods, onApply, onClose }: { foods: Food[]; onApply: (ids: string[]) => void; onClose: () => void }) {
+  const [chosen, setChosen] = useState<string[]>(() => foods.map((f) => f.id));
+  return (
+    <Modal wide title="USDA nutrition for starter foods" onClose={onClose}
+      footer={<><Button variant="ghost" onClick={onClose}>Not now</Button><Button variant="primary" disabled={!chosen.length} onClick={() => onApply(chosen)}>Apply to {chosen.length} food{chosen.length === 1 ? '' : 's'}</Button></>}>
+      <p className="muted">Each food keeps its name, category, units and price. Diary entries you already logged keep their recorded values. Foods with no single clear USDA match are not listed and stay as they are.</p>
+      <ul className="review-list">
+        {foods.map((f) => {
+          const u = starterFoodUpdate(f)!;
+          const item = CATALOG.find((c) => c.fdcId === u.source!.fdcId)!;
+          return (
+            <li key={f.id}>
+              <label className="check">
+                <input type="checkbox" checked={chosen.includes(f.id)} onChange={(e) => setChosen((l) => (e.target.checked ? [...l, f.id] : l.filter((x) => x !== f.id)))} />
+                <span>
+                  <strong>{f.name}</strong> → {item.usda}
+                  <span className="muted small"> · {SOURCE_LABEL[u.source!.dataset]}, FDC {u.source!.fdcId} · {u.nutrition!.kcal} kcal per 100 g</span>
+                  {u.unitWeights?.map((w) => <span key={w.unit} className="muted small block">1 {formatQuantity(null, w.unit)} = {w.grams} g ({w.label.split(' (')[1]?.replace(')', '')})</span>)}
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </Modal>
+  );
+}
+
 export function FoodsPage() {
   const { data, update, toast, act, adoptFood } = useStore();
   const confirm = useConfirm();
@@ -135,6 +167,12 @@ export function FoodsPage() {
   const toggleFavorite = (f: Food) => update((d) => ({ ...d, foods: d.foods.map((x) => (x.id === f.id ? { ...x, favorite: !x.favorite || undefined } : x)) }));
   const addFromCatalog = (c: CatalogFood) => { const f = adoptFood(c.fdcId); toast(`Added ${f.name} to your foods.`); };
   const [editing, setEditing] = useState<Food | 'new' | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const pending = useMemo(() => pendingStarterFoods(data.foods), [data.foods]);
+  const applyStarter = (ids: string[]) => {
+    act((d) => ({ ...d, foods: d.foods.map((f) => (ids.includes(f.id) ? starterFoodUpdate(f) ?? f : f)) }), `Added USDA nutrition to ${ids.length} food${ids.length === 1 ? '' : 's'}.`);
+    setReviewing(false);
+  };
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -181,6 +219,16 @@ export function FoodsPage() {
         <Button variant="primary" icon={<Plus size={18} />} onClick={() => setEditing('new')}>Add food</Button>
       </header>
 
+      {pending.length > 0 && (
+        <div className="notice" role="note">
+          <Database size={20} aria-hidden />
+          <div>
+            <strong>USDA nutrition is ready for {pending.length} starter food{pending.length === 1 ? '' : 's'}</strong>
+            <p className="small">Verified matches from USDA FoodData Central. Review them before applying.</p>
+          </div>
+          <Button size="sm" variant="primary" onClick={() => setReviewing(true)}>Review</Button>
+        </div>
+      )}
       <div className="toolbar">
         <SearchInput value={q} onChange={setQ} placeholder="Search foods" />
         <Chips label="Filter by category" value={cat} onChange={setCat}
@@ -234,6 +282,7 @@ export function FoodsPage() {
         </div>
       )}
 
+      {reviewing && <StarterReview foods={pending} onApply={applyStarter} onClose={() => setReviewing(false)} />}
       {editing && <FoodEditor food={editing === 'new' ? undefined : editing} onSave={saveFood} onClose={() => setEditing(null)}
         onDelete={editing === 'new' ? undefined : () => remove(editing)} />}
     </section>

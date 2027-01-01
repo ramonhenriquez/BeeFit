@@ -1,7 +1,8 @@
-import type { AppData, BodyEntry, Category, Food, Goals, GroceryItem, LogEntry, LoggedNutrition, MealSelection, MaybeMacros, Nutrition, PantryItem, Price, Recipe, Settings, Unit, WeekPlan, Workout, Exercise, Routine, ActiveWorkout, WorkoutExercise, Extras, ExtraKey, FoodSource, Portion } from '../types';
-import { CATEGORIES, DATA_VERSION, DAYS, DIARY_EXTRAS, EQUIPMENT, EXTRA_NUTRIENTS, MUSCLES, NUTRIENTS, SLOTS, UNITS } from '../types';
+import type { AppData, BodyEntry, Category, Food, Goals, GroceryItem, LogEntry, LoggedNutrition, MealSelection, MaybeMacros, Nutrition, PantryItem, Price, Recipe, Settings, Unit, WeekPlan, Workout, Exercise, Routine, ActiveWorkout, WorkoutExercise, Extras, ExtraKey, FoodSource, Portion, RecipeTag, UnitWeight } from '../types';
+import { CATEGORIES, DATA_VERSION, RECIPE_TAGS, DAYS, DIARY_EXTRAS, EQUIPMENT, EXTRA_NUTRIENTS, MUSCLES, NUTRIENTS, SLOTS, UNITS } from '../types';
 import { SEED_EXERCISES } from '../data/exercises';
 import { SEED_FOODS, SEED_RECIPES } from '../data/seed';
+import { addLibraryRecipes, applyStarterNutrition, LIBRARY_RECIPES } from './starter';
 
 // ---------------------------------------------------------------------------
 // Keep raw bytes at the storage boundary so failed parsing never erases them.
@@ -48,10 +49,11 @@ export function emptyWeek(): WeekPlan {
   return w;
 }
 
+/** New users start with verified USDA values on the starter foods and the full recipe library. */
 export function createDefaultData(): AppData {
-  return {
+  const base: AppData = {
     version: DATA_VERSION,
-    foods: SEED_FOODS.map((f) => ({ ...f })),
+    foods: applyStarterNutrition(SEED_FOODS.map((f) => ({ ...f }))),
     recipes: SEED_RECIPES.map((r) => ({ ...r, ingredients: r.ingredients.map((i) => ({ ...i })) })),
     quick: [],
     week: emptyWeek(),
@@ -66,6 +68,7 @@ export function createDefaultData(): AppData {
     body: [],
     goals: { ...DEFAULT_GOALS },
   };
+  return addLibraryRecipes(base, LIBRARY_RECIPES);
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -179,10 +182,20 @@ function price(v: unknown, name: string): Price {
 const FOOD_KEYS_V1 = ['id', 'name', 'category', 'defaultQuantity', 'defaultUnit', 'notes', 'custom'];
 const FOOD_KEYS_V2 = [...FOOD_KEYS_V1, 'nutrition', 'price'];
 const FOOD_KEYS_V3 = [...FOOD_KEYS_V2, 'source', 'favorite', 'portions'];
+const FOOD_KEYS_V4 = [...FOOD_KEYS_V3, 'unitWeights'];
+
+function unitWeights(v: unknown, name: string): UnitWeight[] {
+  const out = arr(v, name, (w, i) => {
+    const x = object(w, `${name}[${i}]`, ['unit', 'grams', 'label']);
+    return { unit: field(x.unit, `${name}[${i}].unit`, isUnit), grams: field(x.grams, `${name}[${i}].grams`, isPositive), label: field(x.label, `${name}[${i}].label`, isName) };
+  });
+  if (out.some((w) => ['g', 'kg', 'oz', 'lb'].includes(w.unit))) throw new ImportError(`${name} cannot give a weight for a weight unit.`);
+  return out;
+}
 
 function food(v: unknown, i: number, version: number): Food {
   const name = `foods[${i}]`;
-  const x = object(v, name, version === 1 ? FOOD_KEYS_V1 : version === 2 ? FOOD_KEYS_V2 : FOOD_KEYS_V3);
+  const x = object(v, name, version === 1 ? FOOD_KEYS_V1 : version === 2 ? FOOD_KEYS_V2 : version === 3 ? FOOD_KEYS_V3 : FOOD_KEYS_V4);
   const out: Food = {
     id: field(x.id, `${name}.id`, isName), name: field(x.name, `${name}.name`, isName),
     category: field(x.category, `${name}.category`, isCat),
@@ -196,6 +209,7 @@ function food(v: unknown, i: number, version: number): Food {
   if (x.source !== undefined) out.source = foodSource(x.source, `${name}.source`);
   if (x.favorite !== undefined) out.favorite = field(x.favorite, `${name}.favorite`, isBool);
   if (x.portions !== undefined) out.portions = portions(x.portions, `${name}.portions`);
+  if (x.unitWeights !== undefined) out.unitWeights = unitWeights(x.unitWeights, `${name}.unitWeights`);
   return out;
 }
 
@@ -317,9 +331,11 @@ function goals(v: unknown): Goals {
   };
 }
 
-function recipe(v: unknown, i: number): Recipe {
+const isTag = (v: unknown): v is RecipeTag => (RECIPE_TAGS as readonly unknown[]).includes(v);
+
+function recipe(v: unknown, i: number, version: number): Recipe {
   const name = `recipes[${i}]`;
-  const x = object(v, name, ['id', 'name', 'description', 'emoji', 'servings', 'ingredients', 'instructions', 'prepMinutes', 'custom']);
+  const x = object(v, name, ['id', 'name', 'description', 'emoji', 'servings', 'ingredients', 'instructions', 'prepMinutes', 'custom', ...(version >= 4 ? ['favorite', 'tags'] : [])]);
   const ingredients = arr(x.ingredients, `${name}.ingredients`, (v, j) => {
     const label = `Ingredient #${j + 1} of recipes[${i}]`;
     const g = object(v, label, ['foodId', 'quantity', 'unit', 'note']);
@@ -338,6 +354,8 @@ function recipe(v: unknown, i: number): Recipe {
     instructions: optional(x.instructions, `${name}.instructions`, isStr),
     prepMinutes: optional(x.prepMinutes, `${name}.prepMinutes`, isNonNegative),
     custom: optional(x.custom, `${name}.custom`, isBool),
+    ...(x.favorite !== undefined ? { favorite: field(x.favorite, `${name}.favorite`, isBool) } : {}),
+    ...(x.tags !== undefined ? { tags: arr(x.tags, `${name}.tags`, (t, j) => field(t, `${name}.tags[${j}]`, isTag)) } : {}),
   };
 }
 
@@ -401,11 +419,11 @@ export function parseAppData(input: unknown): AppData {
   if (isNum(input.version) && input.version > DATA_VERSION) {
     throw new NewerVersionError('This backup was made by a newer version of the app.');
   }
-  if (input.version !== 1 && input.version !== 2 && input.version !== DATA_VERSION) {
+  if (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== DATA_VERSION) {
     throw new ImportError('This backup has an unsupported or missing data version.');
   }
   const v = input.version;
-  object(input, 'backup', v === 1 ? TOP_KEYS_V1 : TOP_KEYS_V2);
+  object(input, 'backup', v === 1 ? TOP_KEYS_V1 : v < 4 ? TOP_KEYS_V2 : [...TOP_KEYS_V2, 'removedStarters']);
   const sourceWeek = object(input.week, 'week', DAYS);
   const week = emptyWeek();
   for (const d of DAYS) {
@@ -415,7 +433,7 @@ export function parseAppData(input: unknown): AppData {
   const s = object(input.settings, 'settings', v === 1 ? SETTINGS_KEYS_V1 : SETTINGS_KEYS_V2);
   return {
     version: DATA_VERSION,
-    foods: arr(input.foods, 'foods', (x, i) => food(x, i, v)), recipes: arr(input.recipes, 'recipes', recipe),
+    foods: arr(input.foods, 'foods', (x, i) => food(x, i, v)), recipes: arr(input.recipes, 'recipes', (x, i) => recipe(x, i, v)),
     quick: selections(input.quick, 'quick'), week,
     grocery: arr(input.grocery, 'grocery', (x, i) => grocery(x, i, v)), pantry: arr(input.pantry, 'pantry', pantry),
     settings: {
@@ -435,5 +453,6 @@ export function parseAppData(input: unknown): AppData {
     activeWorkout: v === 1 ? null : activeWorkout(input.activeWorkout),
     body: v === 1 ? [] : arr(input.body, 'body', bodyEntry),
     goals: v === 1 ? { ...DEFAULT_GOALS } : goals(input.goals),
+    ...(input.removedStarters !== undefined ? { removedStarters: arr(input.removedStarters, 'removedStarters', (x, i) => field(x, `removedStarters[${i}]`, isName)) } : {}),
   };
 }
