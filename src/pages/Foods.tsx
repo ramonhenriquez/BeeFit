@@ -3,7 +3,7 @@ import { Database, Pencil, Plus, Star, Trash2 } from 'lucide-react';
 import { useStore } from '../store';
 import type { Category, Extras, Food, MaybeMacros, Nutrition, Unit } from '../types';
 import { CATEGORIES, CATEGORY_LABELS, DIARY_EXTRAS, EXTRA_LABELS, EXTRA_NUTRIENTS, EXTRA_UNITS, NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS } from '../types';
-import { catalogName, searchFoods, SOURCE_LABEL, type CatalogFood } from '../lib/catalog';
+import { catalogName, foodMatches, searchFoods, SOURCE_LABEL, type CatalogFood } from '../lib/catalog';
 import { dimensionOf } from '../lib/units';
 import { formatMoney } from '../lib/budget';
 import { formatQuantity } from '../lib/units';
@@ -177,7 +177,7 @@ export function FoodsPage() {
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     return data.foods
-      .filter((f) => (cat === 'all' || (cat === 'fav' ? f.favorite : f.category === cat)) && (!s || f.name.toLowerCase().includes(s) || f.notes?.toLowerCase().includes(s)))
+      .filter((f) => (cat === 'all' || (cat === 'fav' ? f.favorite : f.category === cat)) && foodMatches(f, s))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [data.foods, q, cat]);
 

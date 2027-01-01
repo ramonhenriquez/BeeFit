@@ -101,6 +101,12 @@ function linkedText(f: Food): string {
 let byId: Map<number, (typeof CATALOG)[number]> | null = null;
 const CATALOG_BY_ID = () => (byId ??= new Map(CATALOG.map((c) => [c.fdcId, c])));
 
+/** Whether one of the user's foods matches a search, by its name, notes or linked USDA record. An empty query matches. */
+export function foodMatches(f: Food, query: string): boolean {
+  const terms = words(query);
+  return !terms.length || score(f.name, `${f.notes ?? ''} ${linkedText(f)}`, terms) >= 0;
+}
+
 /** Search the user's foods and the catalog. Catalog items already added appear once, as the user's food. */
 export function searchFoods(query: string, foods: Food[], limit = 12): SearchHit[] {
   const terms = words(query);
