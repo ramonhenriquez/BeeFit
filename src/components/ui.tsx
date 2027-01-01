@@ -81,7 +81,7 @@ export function Field({ label, error, hint, children }: { label: string; error?:
 /** Number input that lets people type freely and reports NaN for blanks. */
 export function NumberInput({ value, onChange, min = 0, step = 'any', ...rest }: {
   value: number | null; onChange: (n: number) => void; min?: number; step?: number | 'any';
-  'aria-label'?: string; className?: string; id?: string; placeholder?: string;
+  'aria-label'?: string; className?: string; id?: string; placeholder?: string; title?: string;
 }) {
   const [text, setText] = useState(value === null || Number.isNaN(value) ? '' : String(value));
   useEffect(() => {
@@ -90,8 +90,11 @@ export function NumberInput({ value, onChange, min = 0, step = 'any', ...rest }:
   }, [value]);
   return (
     <input
-      type="number" inputMode="decimal" min={min} step={step} value={text}
+      type="number" inputMode="decimal" min={min} step={step} value={text} enterKeyHint="done"
       onChange={(e) => { setText(e.target.value); onChange(e.target.value === '' ? NaN : Number(e.target.value)); }}
+      // Enter only closes the keyboard; it never submits a form from a number field. The wheel never changes values.
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+      onWheel={(e) => e.currentTarget.blur()}
       {...rest}
     />
   );
@@ -113,8 +116,23 @@ export function SearchInput({ value, onChange, placeholder }: { value: string; o
   return (
     <div className="search">
       <Search size={18} aria-hidden />
-      <input type="search" value={value} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onChange(e.target.value)} />
+      <input type="search" value={value} placeholder={placeholder} aria-label={placeholder} enterKeyHint="search"
+        autoComplete="off" autoCorrect="off" spellCheck={false}
+        // Search filters as you type; the keyboard's Search/Enter key just closes the keyboard and never submits anything.
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+        onChange={(e) => onChange(e.target.value)} />
       {value && <IconButton label="Clear search" onClick={() => onChange('')}><X size={16} /></IconButton>}
+    </div>
+  );
+}
+
+/** Shared empty state for any filtered list. */
+export function NoResults({ query, what, onClear, children }: { query: string; what: string; onClear?: () => void; children?: ReactNode }) {
+  return (
+    <div className="no-results" role="status">
+      <p>No {what} match “{query.trim()}”.</p>
+      {children && <p className="muted small">{children}</p>}
+      {onClear && <Button size="sm" variant="ghost" onClick={onClear}>Clear search</Button>}
     </div>
   );
 }

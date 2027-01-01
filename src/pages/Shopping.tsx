@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { ClipboardCopy, PackageCheck, Plus, RefreshCw, ShoppingBasket, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, ClipboardCopy, PackageCheck, Plus, RefreshCw, ShoppingBasket, Trash2, X } from 'lucide-react';
 import { useStore } from '../store';
 import type { Category, GroceryItem, ListSource, Unit } from '../types';
 import { CATEGORIES, CATEGORY_LABELS } from '../types';
@@ -65,7 +65,7 @@ function AddItemForm() {
 }
 
 function ItemRow({ item }: { item: GroceryItem }) {
-  const { data, update, foodById } = useStore();
+  const { data, update, act, foodById } = useStore();
   const cost = itemCost(item, item.foodId ? foodById.get(item.foodId) : undefined);
   const cur = data.settings.currency;
   const est = item.price === undefined ? cost : itemCost({ ...item, price: undefined }, item.foodId ? foodById.get(item.foodId) : undefined);
@@ -84,27 +84,27 @@ function ItemRow({ item }: { item: GroceryItem }) {
           onChange={(n) => set({ quantity: Number.isNaN(n) || n < 0 ? null : n })} />
         <UnitSelect value={item.unit} allowNone onChange={(u) => set({ unit: u })} aria-label={`Unit for ${item.name}`} />
       </div>
-      <div className="item-price">
+      <div className="item-price" data-cost={cost.source}>
         <NumberInput value={item.price ?? NaN} aria-label={`Price of ${item.name}`} className="price-input"
-          placeholder={est.cost === null ? 'Price?' : est.cost.toFixed(2)}
+          placeholder={est.cost === null ? 'Price?' : `≈ ${est.cost.toFixed(2)}`} title={est.cost === null ? undefined : `Estimated ${formatMoney(est.cost, cur)} from the food's price`}
           onChange={(n) => update((d) => ({ ...d, grocery: d.grocery.map((g) => {
             if (g.id !== item.id) return g;
             const { price: _drop, ...rest } = g;
             return Number.isNaN(n) || n < 0 ? rest : { ...rest, price: n };
           }) }))} />
-        <span className={`small ${cost.source === 'missing' ? 'price-missing' : 'muted'}`} data-cost={cost.source}>
-          {cost.source === 'missing' ? MISSING_LABELS[cost.reason!] : `${formatMoney(cost.cost!, cur)}${cost.source === 'estimate' ? ' est.' : ''}`}
-        </span>
+        {/* A missing price stays unknown (blank field, "Price?" hint). The estimate shows inside the field; only real problems get a note. */}
+        {cost.source === 'missing' && cost.reason !== 'no-price' && <span className="small price-missing">{MISSING_LABELS[cost.reason!]}</span>}
       </div>
-      <IconButton label={`Remove ${item.name}`} onClick={() => update((d) => ({ ...d, grocery: d.grocery.filter((g) => g.id !== item.id) }))}><X size={16} /></IconButton>
+      <IconButton label={`Remove ${item.name}`} onClick={() => act((d) => ({ ...d, grocery: d.grocery.filter((g) => g.id !== item.id) }), `Removed ${item.name}.`)}><X size={16} /></IconButton>
     </li>
   );
 }
 
 export function ShoppingPage({ goPlanner }: { goPlanner: () => void }) {
-  const { data, update, toast } = useStore();
+  const { data, update, act, toast } = useStore();
   const confirm = useConfirm();
   const generate = useGenerateList();
+  const [hideDone, setHideDone] = useState(false);
   const [coverage, setCoverage] = useState<PantryCoverage[] | null>(null);
   const { settings, grocery } = data;
   const setSettings = (patch: Partial<typeof settings>) => update((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
@@ -121,14 +121,11 @@ export function ShoppingPage({ goPlanner }: { goPlanner: () => void }) {
     if (r) setCoverage(r.coveredByPantry);
   };
 
-  const clearCompleted = () => {
-    update((d) => ({ ...d, grocery: d.grocery.filter((g) => !g.checked) }));
-    toast(`Cleared ${done} purchased item${done === 1 ? '' : 's'}.`);
-  };
+  const clearCompleted = () => act((d) => ({ ...d, grocery: d.grocery.filter((g) => !g.checked) }), `Cleared ${done} purchased item${done === 1 ? '' : 's'}.`);
 
   const clearAll = async () => {
     if (await confirm({ title: 'Clear the whole list?', message: 'This removes every item, including ones you added yourself.', confirmLabel: 'Clear list', danger: true })) {
-      update((d) => ({ ...d, grocery: [] }));
+      act((d) => ({ ...d, grocery: [] }), 'Cleared the list.');
       setCoverage(null);
     }
   };
@@ -196,6 +193,11 @@ export function ShoppingPage({ goPlanner }: { goPlanner: () => void }) {
           </div>
           <div className="list-tools">
             <Button size="sm" variant="ghost" icon={<ClipboardCopy size={16} />} onClick={copy}>Copy list</Button>
+            {done > 0 && (
+              <Button size="sm" variant="ghost" icon={hideDone ? <ChevronDown size={16} /> : <ChevronUp size={16} />} aria-expanded={!hideDone} onClick={() => setHideDone((h) => !h)}>
+                {hideDone ? `Show purchased (${done})` : `Hide purchased (${done})`}
+              </Button>
+            )}
             <span className="spacer" />
             <Button size="sm" disabled={!done} onClick={clearCompleted}>Clear purchased ({done})</Button>
             <Button size="sm" variant="ghost" icon={<Trash2 size={16} />} onClick={clearAll}>Clear list</Button>
@@ -209,12 +211,13 @@ export function ShoppingPage({ goPlanner }: { goPlanner: () => void }) {
         </EmptyState>
       ) : (
         <div className="list">
-          {groups.map(({ c, items }) => (
+          {groups.filter(({ items }) => !hideDone || items.some((i) => !i.checked)).map(({ c, items }) => (
             <section key={c} className="aisle">
               <h2 className="aisle-title">{CATEGORY_LABELS[c]} <span className="count">{items.filter((i) => !i.checked).length} left</span></h2>
-              <ul>{items.map((i) => <ItemRow key={i.id} item={i} />)}</ul>
+              <ul>{items.filter((i) => !hideDone || !i.checked).map((i) => <ItemRow key={i.id} item={i} />)}</ul>
             </section>
           ))}
+          {hideDone && done === grocery.length && <p className="muted">Everything is in the basket.</p>}
         </div>
       )}
     </section>

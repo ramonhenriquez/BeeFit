@@ -8,7 +8,7 @@ import { dimensionOf } from '../lib/units';
 import { formatMoney } from '../lib/budget';
 import { formatQuantity } from '../lib/units';
 import { uid } from '../lib/id';
-import { Button, CategorySelect, Chips, EmptyState, Field, IconButton, Modal, NumberInput, SearchInput, UnitSelect, useConfirm } from '../components/ui';
+import { Button, CategorySelect, Chips, EmptyState, Field, IconButton, Modal, NoResults, NumberInput, SearchInput, UnitSelect, useConfirm } from '../components/ui';
 
 /** Order-independent comparison of two nutrition records. */
 export function sameNutrition(a: Nutrition | undefined, b: Nutrition | undefined): boolean {
@@ -17,7 +17,7 @@ export function sameNutrition(a: Nutrition | undefined, b: Nutrition | undefined
   return EXTRA_NUTRIENTS.every((k) => a.extra?.[k] === b.extra?.[k]);
 }
 
-export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f: Food) => void; onClose: () => void }) {
+export function FoodEditor({ food, onSave, onClose, onDelete }: { food?: Food; onSave: (f: Food) => void; onClose: () => void; onDelete?: () => void }) {
   const { data } = useStore();
   const [name, setName] = useState(food?.name ?? '');
   const [category, setCategory] = useState<Category>(food?.category ?? 'other');
@@ -76,7 +76,10 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
 
   return (
     <Modal title={food ? `Edit ${food.name}` : 'Add a food'} onClose={onClose}
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>{food ? 'Save changes' : 'Add food'}</Button></>}>
+      footer={<>
+        {food && onDelete && <Button variant="ghost" icon={<Trash2 size={16} />} onClick={onDelete} className="footer-start danger-text" aria-label={`Delete ${food.name}`}>Delete</Button>}
+        <Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" onClick={save}>{food ? 'Save changes' : 'Add food'}</Button>
+      </>}>
       <div className="form-grid">
         <Field label="Name" error={errors.name}><input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Feta cheese" /></Field>
         <Field label="Category"><CategorySelect value={category} onChange={setCategory} /></Field>
@@ -122,7 +125,7 @@ export function FoodEditor({ food, onSave, onClose }: { food?: Food; onSave: (f:
 }
 
 export function FoodsPage() {
-  const { data, update, toast, adoptFood } = useStore();
+  const { data, update, toast, act, adoptFood } = useStore();
   const confirm = useConfirm();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<Category | 'all' | 'fav'>('all');
@@ -161,9 +164,9 @@ export function FoodsPage() {
       });
       return;
     }
-    if (!(await confirm({ title: `Delete ${f.name}?`, message: 'It will also be removed from your pantry.', confirmLabel: 'Delete', danger: true }))) return;
-    update((d) => ({ ...d, foods: d.foods.filter((x) => x.id !== f.id), pantry: d.pantry.filter((p) => p.foodId !== f.id) }));
-    toast(`Deleted ${f.name}.`);
+    if (!(await confirm({ title: `Delete ${f.name}?`, message: 'It will also be removed from your pantry. Diary entries keep their recorded values.', confirmLabel: 'Delete', danger: true }))) return;
+    act((d) => ({ ...d, foods: d.foods.filter((x) => x.id !== f.id), pantry: d.pantry.filter((p) => p.foodId !== f.id) }), `Deleted ${f.name}.`);
+    setEditing(null);
   };
 
   const grouped = CATEGORIES.map((c) => ({ c, items: filtered.filter((f) => f.category === c) })).filter((g) => g.items.length);
@@ -185,9 +188,10 @@ export function FoodsPage() {
       </div>
 
       {grouped.length === 0 && catalogHits.length ? null : grouped.length === 0 ? (
-        <EmptyState title="No foods match" action={<Button onClick={() => { setQ(''); setCat('all'); }}>Clear filters</Button>}>
-          Try a different search, or add it as a new food.
-        </EmptyState>
+        q.trim() ? <NoResults query={q} what="foods" onClear={() => setQ('')}>Try another word, or add it as a new food.</NoResults>
+          : <EmptyState title={cat === 'fav' ? 'No favorites yet' : 'No foods in this category'} action={<Button onClick={() => setCat('all')}>Show all foods</Button>}>
+            {cat === 'fav' ? 'Tap the star on any food to keep it here.' : 'Add one with Add food.'}
+          </EmptyState>
       ) : grouped.map(({ c, items }) => (
         <div key={c} className="group">
           <h2 className="group-title">{CATEGORY_LABELS[c]} <span className="count">{items.length}</span></h2>
@@ -202,11 +206,10 @@ export function FoodsPage() {
                     : 'No nutrition data'}</span>
                   <span className="muted small">{f.price ? `${formatMoney(f.price.amount, data.settings.currency)} per ${formatQuantity(f.price.per, f.price.unit)}` : 'No price'}</span>
                 </div>
-                <IconButton label={f.favorite ? `Remove ${f.name} from favorites` : `Add ${f.name} to favorites`} aria-pressed={!!f.favorite} onClick={() => toggleFavorite(f)}>
-                  <Star size={16} fill={f.favorite ? 'currentColor' : 'none'} />
+                <IconButton label={f.favorite ? `Remove ${f.name} from favorites` : `Add ${f.name} to favorites`} aria-pressed={!!f.favorite} onClick={() => toggleFavorite(f)} className="fav-btn">
+                  <Star size={18} fill={f.favorite ? 'currentColor' : 'none'} />
                 </IconButton>
                 <IconButton label={`Edit ${f.name}`} onClick={() => setEditing(f)}><Pencil size={16} /></IconButton>
-                <IconButton label={`Delete ${f.name}`} onClick={() => remove(f)}><Trash2 size={16} /></IconButton>
               </li>
             ))}
           </ul>
@@ -231,7 +234,8 @@ export function FoodsPage() {
         </div>
       )}
 
-      {editing && <FoodEditor food={editing === 'new' ? undefined : editing} onSave={saveFood} onClose={() => setEditing(null)} />}
+      {editing && <FoodEditor food={editing === 'new' ? undefined : editing} onSave={saveFood} onClose={() => setEditing(null)}
+        onDelete={editing === 'new' ? undefined : () => remove(editing)} />}
     </section>
   );
 }

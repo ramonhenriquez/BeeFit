@@ -7,7 +7,7 @@ import { uid } from '../lib/id';
 import { Button, EmptyState, FoodSelect, IconButton, NumberInput, UnitSelect } from '../components/ui';
 
 export function PantryPage() {
-  const { data, update, foodById, toast } = useStore();
+  const { data, update, act, foodById, toast } = useStore();
   const [foodId, setFoodId] = useState('');
   const [qty, setQty] = useState<number>(NaN);
   const [unit, setUnit] = useState<Unit>('piece');
@@ -72,7 +72,7 @@ export function PantryPage() {
                   <input type="checkbox" role="switch" checked={p.available} onChange={(e) => set(p.id, { available: e.target.checked })} />
                   <span>{p.available ? 'In stock' : 'Out'}</span>
                 </label>
-                <IconButton label={`Remove ${f?.name} from pantry`} onClick={() => update((d) => ({ ...d, pantry: d.pantry.filter((x) => x.id !== p.id) }))}><Trash2 size={16} /></IconButton>
+                <IconButton label={`Remove ${f?.name} from pantry`} onClick={() => act((d) => ({ ...d, pantry: d.pantry.filter((x) => x.id !== p.id) }), `Removed ${f?.name ?? 'item'} from the pantry.`)}><Trash2 size={16} /></IconButton>
               </li>
             );
           })}
