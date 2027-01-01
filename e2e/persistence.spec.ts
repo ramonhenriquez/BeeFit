@@ -116,8 +116,9 @@ test('reset cancellation preserves raw bytes; confirmation archives them before 
   expect(await saved(page)).toBe(raw); expect(await checkpoint(page)).toBeNull();
   await page.getByRole('button', { name: 'Reset app', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Reset app', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'What are we eating this week?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   expect(await checkpoint(page)).toBe(raw); expect(JSON.parse((await saved(page))!)).toEqual(createDefaultData());
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('button', { name: /Settings & backup/ }).click();
   expect(await downloadText(page, 'Export previous saved copy')).toBe(raw);
 });
@@ -128,7 +129,7 @@ test('restore a valid file only after confirmation, preserving the corrupt origi
   await page.locator('input[type=file]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(restored)) });
   await expect(page.getByRole('dialog')).toBeVisible(); expect(await saved(page)).toBe(raw);
   await page.getByRole('button', { name: 'Import backup', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'What are we eating this week?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   expect(await checkpoint(page)).toBe(raw); expect(JSON.parse((await saved(page))!)).toEqual(restored);
 });
 
@@ -157,7 +158,7 @@ test('denied reads block replacement, and a retry resumes without writing defaul
   await expect(page.getByRole('button', { name: 'Reset app', exact: true })).toBeDisabled();
   await page.evaluate(() => { window.storageTest.readBlocked = false; });
   await page.getByRole('button', { name: 'Retry loading saved data' }).click();
-  await expect(page.getByRole('heading', { name: 'What are we eating this week?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   expect(await saved(page)).toBe(raw);
   expect(await page.evaluate(() => window.storageTest.writes)).toHaveLength(0);
 });
@@ -212,12 +213,13 @@ test('food → recipe → meal plan → pantry → groceries still scales and pe
   await page.getByLabel('Ingredient 1', { exact: true }).selectOption(foodId);
   await page.getByLabel('Amount for ingredient 1').fill('200');
   await page.getByRole('button', { name: 'Create recipe', exact: true }).click();
-  await page.getByRole('button', { name: /Meal planner/ }).click();
+  await page.getByRole('button', { name: 'Meal plan', exact: true }).click();
   await page.getByRole('button', { name: 'Add dinner on Monday', exact: true }).click();
   await page.getByRole('option', { name: /Regression stew/ }).click();
   await page.getByRole('button', { name: 'More servings', exact: true }).click();
   await page.getByRole('button', { name: 'Add meal', exact: true }).click();
-  await page.getByRole('button', { name: /Pantry/, exact: true }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: /Pantry/ }).click();
   await page.getByLabel('Food', { exact: true }).selectOption(foodId);
   await page.getByLabel('Quantity on hand').fill('50');
   await page.getByRole('button', { name: 'Add to pantry', exact: true }).click();

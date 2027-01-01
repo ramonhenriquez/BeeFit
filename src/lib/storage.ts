@@ -69,7 +69,7 @@ export function createDefaultData(): AppData {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'system', listSource: 'both', subtractPantry: true, keepManualItems: true, weightUnit: 'kg', currency: 'USD',
+  theme: 'dark', listSource: 'both', subtractPantry: true, keepManualItems: true, weightUnit: 'kg', currency: 'USD',
 };
 export const DEFAULT_GOALS: Goals = { kcal: 2200, protein: 140, carbs: 250, fat: 70, weeklyBudget: null };
 
