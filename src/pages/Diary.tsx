@@ -1,14 +1,23 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pencil, Plus, Target, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pencil, Plus, Star, Target, Trash2 } from 'lucide-react';
 import { useStore } from '../store';
-import type { Goals, LogEntry, Macros, Slot, Unit } from '../types';
-import { NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS, SLOTS, SLOT_LABELS } from '../types';
-import { dayTotals, formatNutrient, isoDate, logFood, logRecipe, resizeEntry, shiftDate } from '../lib/nutrition';
+import type { Food, Goals, LogEntry, LoggedNutrition, Macros, Slot, Unit } from '../types';
+import { DIARY_EXTRAS, EXTRA_LABELS, EXTRA_UNITS, NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS, SLOTS, SLOT_LABELS } from '../types';
+import { dayTotals, extraTotals, foodNutrition, formatNutrient, isoDate, logFood, logRecipe, resizeEntry, shiftDate } from '../lib/nutrition';
+import { catalogName, recentFoodIds, searchFoods, SOURCE_LABEL } from '../lib/catalog';
 import { formatQuantity } from '../lib/units';
-import { Button, Chips, EmptyState, Field, FoodSelect, IconButton, Modal, NumberInput, UnitSelect } from '../components/ui';
+import { Button, Chips, EmptyState, Field, FoodSelect, IconButton, Modal, NumberInput, SearchInput, UnitSelect } from '../components/ui';
+
+/** One-line summary of a snapshot; unknown values show as a dash, never 0. */
+export function nutritionLine(n: LoggedNutrition): string {
+  if (NUTRIENTS.every((k) => n[k] === null)) return 'No nutrition data';
+  const extra = DIARY_EXTRAS.filter((k) => n.extra?.[k] !== undefined).map((k) => `${EXTRA_LABELS[k]} ${formatNutrient(n.extra![k]!)} ${EXTRA_UNITS[k]}`);
+  return [`${n.incomplete ? '≥ ' : ''}${formatNutrient(n.kcal)} kcal · P ${formatNutrient(n.protein)} · C ${formatNutrient(n.carbs)} · F ${formatNutrient(n.fat)}`, ...extra].join(' · ');
+}
 
 function AddEntry({ date, slot: slot0, onClose }: { date: string; slot: Slot; onClose: () => void }) {
-  const { data, update, foodById, recipeById, toast } = useStore();
+  const { data, update, foodById, recipeById, toast, adoptFood } = useStore();
+  const [q, setQ] = useState('');
   const [kind, setKind] = useState<'food' | 'recipe'>('food');
   const [slot, setSlot] = useState<Slot>(slot0);
   const [foodId, setFoodId] = useState('');
@@ -19,11 +28,24 @@ function AddEntry({ date, slot: slot0, onClose }: { date: string; slot: Slot; on
   const [error, setError] = useState('');
   const recipes = useMemo(() => [...data.recipes].sort((a, b) => a.name.localeCompare(b.name)), [data.recipes]);
 
-  const pickFood = (id: string) => {
+  const pickFood = (id: string, f: Food | undefined = foodById.get(id)) => {
     setFoodId(id);
-    const f = foodById.get(id);
     if (f) { setQty(f.defaultQuantity); setUnit(f.defaultUnit); }
   };
+  const selected = foodById.get(foodId);
+  const hits = useMemo(() => searchFoods(q, data.foods, 8), [q, data.foods]);
+  const favorites = data.foods.filter((f) => f.favorite).sort((a, b) => a.name.localeCompare(b.name));
+  const recent = recentFoodIds(data.log).map((id) => foodById.get(id)).filter((f): f is Food => !!f);
+  const toggleFavorite = (f: Food) => update((d) => ({ ...d, foods: d.foods.map((x) => (x.id === f.id ? { ...x, favorite: !x.favorite || undefined } : x)) }));
+  const preview = selected && qty > 0 ? foodNutrition(selected, qty, unit) : null;
+  const quickRow = (label: string, foods: Food[]) => foods.length > 0 && (
+    <div className="pick-row">
+      <span className="muted small">{label}</span>
+      <div className="chips" role="group" aria-label={label}>
+        {foods.slice(0, 8).map((f) => <button key={f.id} type="button" className={`chip ${f.id === foodId ? 'is-active' : ''}`} onClick={() => pickFood(f.id, f)}>{f.name}</button>)}
+      </div>
+    </div>
+  );
 
   const save = () => {
     let entry: LogEntry;
@@ -56,11 +78,55 @@ function AddEntry({ date, slot: slot0, onClose }: { date: string; slot: Slot; on
         </Field>
         {kind === 'food' ? (
           <>
+            <SearchInput value={q} onChange={setQ} placeholder="Search foods and USDA catalog" />
+            {q.trim() ? (
+              hits.length ? (
+                <ul className="pick-list" aria-label="Search results">
+                  {hits.map((h) => {
+                    const id = h.kind === 'mine' ? h.food.id : `usda-${h.item.fdcId}`;
+                    const name = h.kind === 'mine' ? h.food.name : catalogName(h.item);
+                    return (
+                      <li key={id}>
+                        <button type="button" className={`pick-item ${id === foodId ? 'is-active' : ''}`}
+                          onClick={() => { const f = h.kind === 'mine' ? h.food : adoptFood(h.item.fdcId); pickFood(f.id, f); setQ(''); }}>
+                          <span>{h.kind === 'mine' && h.food.favorite ? '★ ' : ''}{name}</span>
+                          <span className="tag">{h.kind === 'catalog' || h.food.source ? 'USDA' : h.food.custom ? 'Yours' : 'Built-in'}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="muted small">No foods match. You can add your own on the Foods page.</p>
+            ) : <>{quickRow('Favorites', favorites)}{quickRow('Recent', recent)}</>}
             <Field label="Food"><FoodSelect foods={data.foods} value={foodId} onChange={pickFood} /></Field>
+            {selected && (
+              <div className="food-detail">
+                <span className="muted small">
+                  {selected.source ? `${SOURCE_LABEL[selected.source.dataset]} ${selected.source.version} · FDC ${selected.source.fdcId}` : selected.custom ? 'Your food' : 'Built-in food'}
+                </span>
+                <IconButton label={selected.favorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={!!selected.favorite} onClick={() => toggleFavorite(selected)}>
+                  <Star size={16} fill={selected.favorite ? 'currentColor' : 'none'} />
+                </IconButton>
+              </div>
+            )}
+            {selected?.portions && (
+              <div className="chips" role="group" aria-label="Serving sizes">
+                {selected.portions.map((p) => (
+                  <button key={p.label} type="button" className="chip" onClick={() => { setQty(p.grams); setUnit('g'); }}>{p.label} · {p.grams} g</button>
+                ))}
+              </div>
+            )}
             <div className="row-2">
               <Field label="Amount eaten"><NumberInput value={qty} onChange={setQty} /></Field>
               <Field label="Unit"><UnitSelect value={unit} onChange={(u) => u && setUnit(u)} /></Field>
             </div>
+            {preview && (
+              <p className="muted small" data-testid="entry-preview">
+                {selected?.nutrition && preview.kcal === null && preview.protein === null
+                  ? `Nutrition is recorded per ${formatQuantity(selected.nutrition.per, selected.nutrition.unit)}; pick a compatible unit to calculate it.`
+                  : nutritionLine(preview)}
+              </p>
+            )}
           </>
         ) : (
           <>
@@ -136,6 +202,7 @@ export function DiaryPage() {
   const [goals, setGoals] = useState(false);
   const entries = useMemo(() => data.log.filter((e) => e.date === date), [data.log, date]);
   const totals = dayTotals(entries);
+  const extras = extraTotals(entries);
   const today = isoDate();
 
   return (
@@ -180,6 +247,16 @@ export function DiaryPage() {
             );
           })}
         </ul>
+        {entries.length > 0 && (
+          <p className="muted small" data-testid="extra-totals">
+            {DIARY_EXTRAS.map((k) => {
+              const t = extras[k];
+              const v = t.unknown === entries.length ? '—' : `${t.partial ? '≥ ' : ''}${Math.round(t.total * 10) / 10}`;
+              return `${EXTRA_LABELS[k]} ${v} ${EXTRA_UNITS[k]}`;
+            }).join(' · ')}
+            {DIARY_EXTRAS.some((k) => extras[k].partial && extras[k].unknown < entries.length) && ' (≥ means some entries have no data)'}
+          </p>
+        )}
       </article>
 
       {SLOTS.map((s) => {
@@ -199,11 +276,7 @@ export function DiaryPage() {
                       <div className="food-main">
                         <span className="food-name">{e.name}{gone && <span className="tag">Deleted</span>}</span>
                         <span className="muted small">{amountLabel(e)}</span>
-                        <span className="muted small">
-                          {n.kcal === null && n.protein === null && n.carbs === null && n.fat === null
-                            ? 'No nutrition data'
-                            : `${n.incomplete ? '≥ ' : ''}${formatNutrient(n.kcal)} kcal · P ${formatNutrient(n.protein)} · C ${formatNutrient(n.carbs)} · F ${formatNutrient(n.fat)}`}
-                        </span>
+                        <span className="muted small">{nutritionLine(n)}</span>
                       </div>
                       <IconButton label={`Edit ${e.name}`} onClick={() => setEditing(e)}><Pencil size={16} /></IconButton>
                       <IconButton label={`Remove ${e.name}`} onClick={() => update((d) => ({ ...d, log: d.log.filter((x) => x.id !== e.id) }))}><Trash2 size={16} /></IconButton>

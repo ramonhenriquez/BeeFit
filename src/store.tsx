@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AppData, Food, Recipe } from './types';
 import { localStorageAdapter, type StorageAdapter } from './lib/storage';
 import { PersistenceSession, type PersistenceStatus } from './lib/persistence';
+import { adoptCatalogFood } from './lib/catalog';
 
 interface Store {
   data: AppData;
@@ -15,6 +16,8 @@ interface Store {
   recipeById: Map<string, Recipe>;
   toast: (msg: string) => void;
   toastMsg: string | null;
+  /** Add a USDA catalog food to the user's foods (once) and return the user's copy. */
+  adoptFood: (fdcId: number) => Food;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -63,11 +66,16 @@ export function StoreProvider({ children, adapter = localStorageAdapter }: { chi
 
   const foodById = useMemo(() => new Map(data.foods.map((f) => [f.id, f])), [data.foods]);
   const recipeById = useMemo(() => new Map(data.recipes.map((r) => [r.id, r])), [data.recipes]);
+  const adoptFood = useCallback((fdcId: number) => {
+    const { food } = adoptCatalogFood(session.getSnapshot().data.foods, fdcId);
+    session.update((d) => { const r = adoptCatalogFood(d.foods, fdcId); return r.foods === d.foods ? d : { ...d, foods: r.foods }; });
+    return food;
+  }, [session]);
   const value = useMemo(() => ({
     data, persistence, update: session.update, replaceAll: session.replaceAll,
     retrySave: session.save, retryLoad: session.retryLoad, readBackup: session.readBackup,
-    foodById, recipeById, toast, toastMsg,
-  }), [data, persistence, session, foodById, recipeById, toast, toastMsg]);
+    foodById, recipeById, toast, toastMsg, adoptFood,
+  }), [data, persistence, session, foodById, recipeById, toast, toastMsg, adoptFood]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -61,8 +61,15 @@ src/
 
 - All state lives in one JSON-serialisable `AppData` object (`types.ts`).
 - Persistence goes through the synchronous raw-string `StorageAdapter` (`storage.ts`) and `PersistenceSession` (`persistence.ts`), subscribed to by the React context. The adapter must throw on failures. IndexedDB/Dexie and asynchronous/cloud adapters require a separate reviewed milestone; they cannot simply replace this synchronous adapter.
-- Import runs through `parseAppData`; only data version 1 is currently supported. Required v1 collections and fields are validated without repairs or discarded records; missing/wrong collections, malformed selections and unsupported fields cause recovery. Full domain/referential validation is future work. A schema change needs explicit tested migrations; do not simply relabel or bump versions.
+- Import runs through `parseAppData`; data versions 1, 2 and 3 are accepted (older ones migrate explicitly, with no write until the next edit). Required v1 collections and fields are validated without repairs or discarded records; missing/wrong collections, malformed selections and unsupported fields cause recovery. Full domain/referential validation is future work. A schema change needs explicit tested migrations; do not simply relabel or bump versions.
 - Deleting a recipe removes it from plans; a food used by a recipe can't be deleted until it's removed from those recipes.
+
+### USDA food catalog
+
+- `src/data/usda-catalog.json` bundles 248 foods from USDA FoodData Central: Foundation Foods (2026-10-29) and SR Legacy (2018-04), per 100 g, with FDC ids. It is read-only and works offline; there is no runtime API.
+- A catalog food is copied into the user's foods (id `usda-<fdcId>`, with `source`) the first time it is picked, so diary, recipes, meal plans, pantry and grocery use it like any food, and backups stay complete. An existing copy is never replaced or duplicated. Editing its nutrition removes `source` and makes it the user's own food.
+- Nutrients USDA does not report are left out (unknown), never 0. Energy uses kcal (1008), else Atwater General (2047), else Atwater Specific (2048).
+- To change the list, edit `scripts/usda/foods.mjs` (exact USDA descriptions), download the two JSON zips named in `scripts/usda/build-catalog.mjs`, and run `node scripts/usda/build-catalog.mjs <unzipped folder>`. The build fails on unmatched descriptions, missing core values or negative values.
 
 ## Extending
 

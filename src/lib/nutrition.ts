@@ -1,5 +1,5 @@
-import type { Food, LogEntry, LoggedNutrition, Macros, NutrientKey, Recipe, Slot, Unit } from '../types';
-import { NUTRIENTS } from '../types';
+import type { Extras, Food, LogEntry, LoggedNutrition, Macros, NutrientKey, Recipe, Slot, Unit } from '../types';
+import { DIARY_EXTRAS, NUTRIENTS } from '../types';
 import { areCompatible, convert } from './units';
 import { uid } from './id';
 
@@ -15,8 +15,11 @@ export function foodNutrition(food: Food | undefined, quantity: number, unit: Un
   const n = food?.nutrition;
   if (!n || !areCompatible(unit, n.unit)) return { ...UNKNOWN };
   const factor = convert(quantity, unit, n.unit) / n.per;
-  const out = { ...UNKNOWN };
+  const out: LoggedNutrition = { ...UNKNOWN };
   for (const k of NUTRIENTS) out[k] = n[k] === null ? null : round(n[k]! * factor);
+  const extra: Extras = {};
+  for (const k of DIARY_EXTRAS) if (n.extra?.[k] !== undefined) extra[k] = round(n.extra[k]! * factor);
+  if (Object.keys(extra).length) out.extra = extra;
   return out;
 }
 
@@ -27,12 +30,19 @@ export function foodNutrition(food: Food | undefined, quantity: number, unit: Un
 export function recipeNutrition(recipe: Recipe, servings: number, foodById: Map<string, Food>): LoggedNutrition {
   const sums: Record<NutrientKey, number> = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
   const known: Record<NutrientKey, number> = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  // Extras are kept only when every ingredient reports them, so a recipe total is never silently understated.
+  const extraSums: Extras = {};
+  const extraKnown = Object.fromEntries(DIARY_EXTRAS.map((k) => [k, 0])) as Record<(typeof DIARY_EXTRAS)[number], number>;
   for (const ing of recipe.ingredients) {
     const n = foodNutrition(foodById.get(ing.foodId), ing.quantity, ing.unit);
     for (const k of NUTRIENTS) if (n[k] !== null) { sums[k] += n[k]!; known[k]++; }
+    for (const k of DIARY_EXTRAS) if (n.extra?.[k] !== undefined) { extraSums[k] = (extraSums[k] ?? 0) + n.extra[k]!; extraKnown[k]++; }
   }
   const factor = servings / recipe.servings;
-  const out = { ...UNKNOWN };
+  const out: LoggedNutrition = { ...UNKNOWN };
+  const extra: Extras = {};
+  for (const k of DIARY_EXTRAS) if (recipe.ingredients.length && extraKnown[k] === recipe.ingredients.length) extra[k] = round(extraSums[k]! * factor);
+  if (Object.keys(extra).length) out.extra = extra;
   for (const k of NUTRIENTS) {
     if (known[k] === 0) continue;
     out[k] = round(sums[k] * factor);
@@ -45,6 +55,7 @@ export function recipeNutrition(recipe: Recipe, servings: number, foodById: Map<
 export function scaleNutrition(n: LoggedNutrition, factor: number): LoggedNutrition {
   const out = { ...n };
   for (const k of NUTRIENTS) out[k] = n[k] === null ? null : round(n[k]! * factor);
+  if (n.extra) out.extra = Object.fromEntries(Object.entries(n.extra).map(([k, v]) => [k, round(v * factor)]));
   return out;
 }
 
@@ -81,6 +92,17 @@ export function dayTotals(entries: LogEntry[]): Record<NutrientKey, NutrientTota
       else { total += v; if (e.nutrition.incomplete) incomplete = true; }
     }
     out[k] = { total: round(total), unknown, partial: unknown > 0 || incomplete };
+  }
+  return out;
+}
+
+/** Daily totals for the diary extras (fiber, sugars, sodium); an entry without a value counts as unknown. */
+export function extraTotals(entries: LogEntry[]): Record<(typeof DIARY_EXTRAS)[number], NutrientTotal> {
+  const out = {} as Record<(typeof DIARY_EXTRAS)[number], NutrientTotal>;
+  for (const k of DIARY_EXTRAS) {
+    let total = 0; let unknown = 0;
+    for (const e of entries) { const v = e.nutrition.extra?.[k]; if (v === undefined) unknown++; else total += v; }
+    out[k] = { total: round(total), unknown, partial: unknown > 0 };
   }
   return out;
 }
