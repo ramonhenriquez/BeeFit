@@ -93,13 +93,21 @@ function score(name: string, extra: string, terms: string[]): number {
   return s;
 }
 
+/** A food linked to a catalog record also matches that record's names, so every catalog food stays findable. */
+function linkedText(f: Food): string {
+  const c = f.source && CATALOG_BY_ID().get(f.source.fdcId);
+  return c ? `${catalogName(c)} ${c.usda}` : '';
+}
+let byId: Map<number, (typeof CATALOG)[number]> | null = null;
+const CATALOG_BY_ID = () => (byId ??= new Map(CATALOG.map((c) => [c.fdcId, c])));
+
 /** Search the user's foods and the catalog. Catalog items already added appear once, as the user's food. */
 export function searchFoods(query: string, foods: Food[], limit = 12): SearchHit[] {
   const terms = words(query);
   if (!terms.length) return [];
   const adopted = new Set(foods.map((f) => f.source?.fdcId ?? Number(f.id.startsWith('usda-') ? f.id.slice(5) : NaN)));
   const hits: { hit: SearchHit; s: number; name: string }[] = [];
-  for (const f of foods) { const s = score(f.name, f.notes ?? '', terms); if (s >= 0) hits.push({ hit: { kind: 'mine', food: f }, s: s + (f.favorite ? 3 : 1), name: f.name }); }
+  for (const f of foods) { const s = score(f.name, `${f.notes ?? ''} ${linkedText(f)}`, terms); if (s >= 0) hits.push({ hit: { kind: 'mine', food: f }, s: s + (f.favorite ? 3 : 1), name: f.name }); }
   for (const c of CATALOG) {
     if (adopted.has(c.fdcId)) continue;
     const s = score(catalogName(c), c.usda, terms);
