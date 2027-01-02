@@ -23,6 +23,13 @@ test('restaurant foods: filter by restaurant, log fractional servings offline, a
   await expect.poll(async () => (await data(page)).foods.filter((f) => f.restaurant?.item === 'fg-little-five-guys-style-fries').length).toBe(1);
   let saved = await data(page);
 
+  // USDA-sourced chains are listed the same way, labelled with their source.
+  await page.getByRole('radiogroup', { name: 'Filter by restaurant' }).getByRole('radio', { name: "McDonald's" }).click();
+  for (const name of ['Sausage McGriddles', 'Sausage, Egg & Cheese McGriddles', 'Bacon, Egg & Cheese McGriddles']) {
+    await expect(page.getByRole('button', { name: `Add ${name} (McDonald's) to my foods` })).toBeVisible();
+  }
+  await expect(page.getByText("McDonald's: USDA lab analysis (SR Legacy, 2018), not current published values.")).toBeVisible();
+
   // Diary: search by restaurant and item, log half a serving.
   await page.goto('/#/diary');
   await page.getByRole('button', { name: 'Add lunch' }).click();

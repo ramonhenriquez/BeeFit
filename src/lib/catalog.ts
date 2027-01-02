@@ -96,7 +96,7 @@ function score(name: string, extra: string, terms: string[]): number {
 
 /** A food linked to a catalog record also matches that record's names, so every catalog food stays findable. */
 function linkedText(f: Food): string {
-  if (f.restaurant) return chainOf(f.restaurant.chain)?.name ?? '';
+  if (f.restaurant) { const c = chainOf(f.restaurant.chain); return `${c?.name ?? ''} ${c?.aliases ?? ''}`; }
   const c = f.source && CATALOG_BY_ID().get(f.source.fdcId);
   return c ? `${catalogName(c)} ${c.usda}` : '';
 }
@@ -125,7 +125,10 @@ export function searchFoods(query: string, foods: Food[], limit = 12): SearchHit
   for (const r of RESTAURANT_ITEMS) {
     const name = restaurantName(r);
     const s = score(name, restaurantSearchText(r), terms);
-    if (s >= 0 && !findAdoptedRestaurant(foods, r.id)) hits.push({ hit: { kind: 'restaurant', item: r }, s, name });
+    if (s < 0 || findAdoptedRestaurant(foods, r.id)) continue;
+    // Menu items rank after plain foods unless the search names the restaurant.
+    const chain = chainOf(r.chain); const chainText = `${chain?.name ?? ''} ${chain?.aliases ?? ''}`.toLowerCase();
+    hits.push({ hit: { kind: 'restaurant', item: r }, s: terms.some((t) => chainText.includes(t)) ? s : s - 3, name });
   }
   return hits.sort((a, b) => b.s - a.s || a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, limit).map((h) => h.hit);
 }

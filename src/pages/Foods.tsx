@@ -315,7 +315,7 @@ export function FoodsPage() {
               </li>
             ))}
           </ul>
-          <p className="muted small">Official US nutrition published by each restaurant (standard recipes, per serving). {RESTAURANT_CHAINS.filter((c) => menuItems.some((i) => i.chain === c.id)).map((c) => `${c.name}: retrieved ${c.retrieved}.`).join(' ')} Values shown as ? were not published as a number.</p>
+          <p className="muted small">Per serving. {RESTAURANT_CHAINS.filter((c) => menuItems.some((i) => i.chain === c.id)).map((c) => (c.usda ? `${c.name}: USDA lab analysis (SR Legacy, 2018), not current published values.` : `${c.name}: published US nutrition, retrieved ${c.retrieved}.`)).join(' ')} Values shown as ? were not published as a number.</p>
         </div>
       )}
 
