@@ -72,7 +72,7 @@ test('food/recipe editing, duplication, deletion, quick planning, grocery editin
   const chunks: Buffer[] = []; for await (const chunk of stream) chunks.push(Buffer.from(chunk));
   const buffer = Buffer.concat(chunks);
   expect(JSON.parse(buffer.toString('utf8'))).toEqual(expected);
-  await page.locator('input[type=file]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer });
+  await page.getByLabel('Backup file').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer });
   await page.getByRole('button', { name: 'Import backup', exact: true }).click();
   await page.reload(); await expect(page.getByRole('heading', { name: 'Settings & backup' })).toBeVisible();
   expect(await data(page)).toEqual(expected);

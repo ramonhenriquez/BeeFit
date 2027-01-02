@@ -78,8 +78,15 @@ export function adoptRestaurantFood(foods: Food[], itemId: string): { foods: Foo
 /** Restaurant foods are eaten out: they never become recipe ingredients, pantry items or grocery lines. */
 export const isRestaurantFood = (f: Food) => f.category === 'restaurant' || !!f.restaurant;
 
+/** The restaurant's display name: a library chain's name, or the name an import gave. */
+export const restaurantChainName = (f: Food) => (f.restaurant ? CHAIN_BY_ID.get(f.restaurant.chain)?.name ?? f.restaurant.chain : '');
+
 /** Where a restaurant food's values come from, for one-line display. */
 export function restaurantSourceLine(f: Food): string | null {
+  if (f.restaurant?.item.startsWith('import:')) {
+    const serving = /^1 serving = (.+?)\.(?: Source:|$)/.exec(f.notes ?? '')?.[1];
+    return `Imported ${restaurantChainName(f)} data, retrieved ${f.restaurant.retrieved}${serving ? ` · 1 serving = ${serving}` : ''}`;
+  }
   const item = f.restaurant && ITEM_BY_ID.get(f.restaurant.item);
   const chain = f.restaurant && CHAIN_BY_ID.get(f.restaurant.chain);
   if (!item || !chain) return null;
