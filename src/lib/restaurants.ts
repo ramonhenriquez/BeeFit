@@ -9,7 +9,13 @@ import type { Food } from '../types';
 // they never appear as recipe ingredients, pantry items or grocery lines.
 // ---------------------------------------------------------------------------
 
-export interface RestaurantChain { id: string; name: string; url: string; retrieved: string; basis: string }
+export interface RestaurantChain {
+  id: string; name: string; url: string; retrieved: string; basis: string;
+  /** Other spellings people search for (e.g. "mcdonalds"). */
+  aliases?: string;
+  /** true when values are USDA lab analyses (SR Legacy) rather than the chain's own published values. */
+  usda?: boolean;
+}
 export interface RestaurantItem {
   id: string;
   chain: string;
@@ -19,6 +25,8 @@ export interface RestaurantItem {
   /** Serving as published (e.g. "183 g"). */
   serving: string;
   grams?: number;
+  /** USDA FoodData Central id, for items from SR Legacy. */
+  fdcId?: number;
   /** Per one serving. A core value of null, or a missing extra, was not published as a number. */
   n: { kcal: number; protein: number | null; carbs: number | null; fat: number | null; fiber?: number; sugar?: number; sodium?: number; satFat?: number; cholesterol?: number };
 }
@@ -40,7 +48,7 @@ export function restaurantName(item: RestaurantItem): string {
 }
 
 /** Text searched for an item: its name, chain and menu group. */
-export const restaurantSearchText = (item: RestaurantItem) => `${CHAIN_BY_ID.get(item.chain)?.name ?? ''} ${item.group}`;
+export const restaurantSearchText = (item: RestaurantItem) => { const c = CHAIN_BY_ID.get(item.chain); return `${c?.name ?? ''} ${c?.aliases ?? ''} ${item.group}`; };
 
 export function restaurantToFood(item: RestaurantItem): Food {
   const { kcal, protein, carbs, fat, ...extra } = item.n;
@@ -75,5 +83,7 @@ export function restaurantSourceLine(f: Food): string | null {
   const item = f.restaurant && ITEM_BY_ID.get(f.restaurant.item);
   const chain = f.restaurant && CHAIN_BY_ID.get(f.restaurant.chain);
   if (!item || !chain) return null;
-  return `${chain.name} US nutrition, retrieved ${f.restaurant!.retrieved} · 1 serving = ${item.serving}`;
+  return chain.usda
+    ? `USDA lab analysis of ${chain.name} (SR Legacy, FDC ${item.fdcId}) · 1 serving = ${item.serving}`
+    : `${chain.name} US nutrition, retrieved ${f.restaurant!.retrieved} · 1 serving = ${item.serving}`;
 }
