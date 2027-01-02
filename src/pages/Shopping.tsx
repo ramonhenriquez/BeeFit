@@ -6,6 +6,7 @@ import { CATEGORIES, CATEGORY_LABELS } from '../types';
 import { collectSelections, groceryListToText, type PantryCoverage } from '../lib/grocery';
 import { formatQuantity } from '../lib/units';
 import { uid } from '../lib/id';
+import { isRestaurantFood } from '../lib/restaurants';
 import { Button, CategorySelect, Chips, EmptyState, IconButton, NumberInput, UnitSelect, useConfirm } from '../components/ui';
 import { useGenerateList } from '../hooks';
 import { budgetLeft, formatMoney, itemCost, listCost, MISSING_LABELS } from '../lib/budget';
@@ -29,7 +30,9 @@ function AddItemForm() {
   const [category, setCategory] = useState<Category>('other');
   const [error, setError] = useState('');
 
-  const match = data.foods.find((f) => f.name.toLowerCase() === name.trim().toLowerCase());
+  // Restaurant foods are never grocery items.
+  const shopFoods = data.foods.filter((f) => !isRestaurantFood(f));
+  const match = shopFoods.find((f) => f.name.toLowerCase() === name.trim().toLowerCase());
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -51,10 +54,10 @@ function AddItemForm() {
     <form className="add-item" onSubmit={submit} noValidate>
       <input list="food-names" value={name} onChange={(e) => {
         setName(e.target.value);
-        const f = data.foods.find((x) => x.name.toLowerCase() === e.target.value.trim().toLowerCase());
+        const f = shopFoods.find((x) => x.name.toLowerCase() === e.target.value.trim().toLowerCase());
         if (f) { setCategory(f.category); if (!unit) setUnit(f.defaultUnit); }
       }} placeholder="Add an item, e.g. paper towels" aria-label="Item name" className="add-name" />
-      <datalist id="food-names">{data.foods.map((f) => <option key={f.id} value={f.name} />)}</datalist>
+      <datalist id="food-names">{shopFoods.map((f) => <option key={f.id} value={f.name} />)}</datalist>
       <NumberInput value={qty} onChange={setQty} aria-label="Quantity (optional)" className="add-qty" />
       <UnitSelect value={unit} onChange={setUnit} allowNone aria-label="Unit" className="add-unit" />
       {!match && <CategorySelect value={category} onChange={setCategory} aria-label="Category" />}

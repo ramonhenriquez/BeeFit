@@ -4,6 +4,7 @@ import type {
 import { DAYS, SLOTS } from '../types';
 import { convert, dimensionOf, pickDisplayUnit, roundForShopping, toBase } from './units';
 import { uid } from './id';
+import { isRestaurantFood } from './restaurants';
 
 // ---------------------------------------------------------------------------
 // Grocery list generation. Every function here is pure (no React, no storage)
@@ -76,6 +77,9 @@ export function aggregateIngredients(
     const scale = sel.servings / recipe.servings;
     for (const ing of recipe.ingredients) {
       if (!(ing.quantity > 0)) continue;
+      // Restaurant foods are eaten out, never bought: they don't become grocery lines (even in an imported recipe).
+      const f = foodById.get(ing.foodId);
+      if (f && isRestaurantFood(f)) continue;
       const key = lineKey(ing.foodId, ing.unit);
       const entry = acc.get(key) ?? { foodId: ing.foodId, base: 0, units: [], recipes: new Set<string>() };
       entry.base += toBase(ing.quantity * scale, ing.unit);

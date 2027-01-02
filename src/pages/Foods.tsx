@@ -9,6 +9,7 @@ import { formatMoney } from '../lib/budget';
 import { formatQuantity } from '../lib/units';
 import { uid } from '../lib/id';
 import { CATALOG } from '../lib/catalog';
+import { chainOf, findAdoptedRestaurant, RESTAURANT_CHAINS, RESTAURANT_ITEMS, restaurantName, restaurantSourceLine, type RestaurantItem } from '../lib/restaurants';
 import { pendingStarterFoods, starterFoodUpdate } from '../lib/starter';
 import { Button, CategorySelect, Chips, EmptyState, Field, IconButton, Modal, NoResults, NumberInput, SearchInput, UnitSelect, useConfirm } from '../components/ui';
 
@@ -73,6 +74,7 @@ export function FoodEditor({ food, onSave, onClose, onDelete }: { food?: Food; o
     if (priced) next.price = { amount: pAmount, per: pPer, unit: pUnit }; else delete next.price;
     // Changed values are no longer USDA's: the food keeps its id but becomes the user's own.
     if (food?.source && !sameNutrition(nutrition, food.nutrition)) { delete next.source; next.custom = true; }
+    if (food?.restaurant && !sameNutrition(nutrition, food.nutrition)) { delete next.restaurant; next.custom = true; }
     onSave(next);
   };
 
@@ -93,6 +95,7 @@ export function FoodEditor({ food, onSave, onClose, onDelete }: { food?: Food; o
         <fieldset className="ing-editor">
           <legend>Nutrition <span className="muted small">(optional; leave blank if unknown, 0 means none)</span></legend>
           {food?.source && <p className="muted small">From {SOURCE_LABEL[food.source.dataset]} {food.source.version}, FDC {food.source.fdcId}. Changing these values makes this your own food.</p>}
+          {food?.restaurant && <p className="muted small" data-testid="restaurant-source">From {restaurantSourceLine(food) ?? 'the restaurant library'}. Changing these values makes this your own food.</p>}
           {food?.unitWeights?.length ? <p className="muted small" data-testid="unit-weights">Verified unit weights: {food.unitWeights.map((w) => `1 ${formatQuantity(null, w.unit)} = ${w.grams} g`).join(', ')} (from USDA household measures).</p> : null}
           <div className="row-2">
             <Field label="Per amount" error={errors.nPer}><NumberInput value={nPer} onChange={setNPer} /></Field>
@@ -157,13 +160,22 @@ function StarterReview({ foods, onApply, onClose }: { foods: Food[]; onApply: (i
 }
 
 export function FoodsPage() {
-  const { data, update, toast, act, adoptFood } = useStore();
+  const { data, update, toast, act, adoptFood, adoptRestaurant } = useStore();
   const confirm = useConfirm();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<Category | 'all' | 'fav'>('all');
-  const catalogHits = useMemo(() => (q.trim().length >= 2
-    ? searchFoods(q, data.foods, 40).filter((h): h is { kind: 'catalog'; item: CatalogFood } => h.kind === 'catalog').filter((h) => cat === 'all' || h.item.category === cat).slice(0, 12)
-    : []), [q, data.foods, cat]);
+  const [chain, setChain] = useState('all');
+  const hits = useMemo(() => (q.trim().length >= 2 ? searchFoods(q, data.foods, 400) : []), [q, data.foods]);
+  const catalogHits = useMemo(() => hits.filter((h): h is { kind: 'catalog'; item: CatalogFood } => h.kind === 'catalog').filter((h) => cat === 'all' || h.item.category === cat).slice(0, 12), [hits, cat]);
+  // Restaurant menu items not yet in the user's foods: search results, or the chosen restaurant's menu.
+  const menuItems = useMemo(() => {
+    if (cat !== 'all' && cat !== 'restaurant') return [];
+    const fromSearch = hits.filter((h): h is { kind: 'restaurant'; item: RestaurantItem } => h.kind === 'restaurant').map((h) => h.item);
+    if (q.trim().length >= 2) return fromSearch.filter((i) => chain === 'all' || cat !== 'restaurant' || i.chain === chain).slice(0, cat === 'restaurant' ? 60 : 12);
+    if (cat !== 'restaurant' || chain === 'all') return [];
+    return RESTAURANT_ITEMS.filter((i) => i.chain === chain && !findAdoptedRestaurant(data.foods, i.id));
+  }, [hits, q, cat, chain, data.foods]);
+  const addFromMenu = (i: RestaurantItem) => { const f = adoptRestaurant(i.id); toast(`Added ${f.name} to your foods.`); };
   const toggleFavorite = (f: Food) => update((d) => ({ ...d, foods: d.foods.map((x) => (x.id === f.id ? { ...x, favorite: !x.favorite || undefined } : x)) }));
   const addFromCatalog = (c: CatalogFood) => { const f = adoptFood(c.fdcId); toast(`Added ${f.name} to your foods.`); };
   const [editing, setEditing] = useState<Food | 'new' | null>(null);
@@ -178,8 +190,9 @@ export function FoodsPage() {
     const s = q.trim().toLowerCase();
     return data.foods
       .filter((f) => (cat === 'all' || (cat === 'fav' ? f.favorite : f.category === cat)) && foodMatches(f, s))
+      .filter((f) => cat !== 'restaurant' || chain === 'all' || f.restaurant?.chain === chain)
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [data.foods, q, cat]);
+  }, [data.foods, q, cat, chain]);
 
   const saveFood = (f: Food) => {
     update((d) => ({
@@ -233,9 +246,15 @@ export function FoodsPage() {
         <SearchInput value={q} onChange={setQ} placeholder="Search foods" />
         <Chips label="Filter by category" value={cat} onChange={setCat}
           options={[{ value: 'all', label: 'All' }, { value: 'fav', label: '★ Favorites' }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c].split(',')[0] }))]} />
+        {cat === 'restaurant' && (
+          <Chips label="Filter by restaurant" value={chain} onChange={setChain}
+            options={[{ value: 'all', label: 'All restaurants' }, ...RESTAURANT_CHAINS.map((c) => ({ value: c.id, label: c.name }))]} />
+        )}
       </div>
 
-      {grouped.length === 0 && catalogHits.length ? null : grouped.length === 0 ? (
+      {grouped.length === 0 && (catalogHits.length || menuItems.length || (cat === 'restaurant' && !q.trim())) ? (
+        cat === 'restaurant' && !q.trim() && chain === 'all' && <p className="muted">Choose a restaurant above, or search by restaurant or menu item. Items you log are added to your foods.</p>
+      ) : grouped.length === 0 ? (
         q.trim() ? <NoResults query={q} what="foods" onClear={() => setQ('')}>Try another word, or add it as a new food.</NoResults>
           : <EmptyState title={cat === 'fav' ? 'No favorites yet' : 'No foods in this category'} action={<Button onClick={() => setCat('all')}>Show all foods</Button>}>
             {cat === 'fav' ? 'Tap the star on any food to keep it here.' : 'Add one with Add food.'}
@@ -247,7 +266,7 @@ export function FoodsPage() {
             {items.map((f) => (
               <li key={f.id} className="food-row">
                 <div className="food-main">
-                  <span className="food-name">{f.name}{f.source ? <span className="tag">USDA</span> : f.custom && <span className="tag">Yours</span>}</span>
+                  <span className="food-name">{f.name}{f.source ? <span className="tag">USDA</span> : f.restaurant ? <span className="tag">{chainOf(f.restaurant.chain)?.name ?? 'Restaurant'}</span> : f.custom && <span className="tag">Yours</span>}</span>
                   <span className="muted small">Usually {formatQuantity(f.defaultQuantity, f.defaultUnit)}{f.notes ? `. ${f.notes}` : ''}</span>
                   <span className="muted small">{f.nutrition
                     ? `Per ${formatQuantity(f.nutrition.per, f.nutrition.unit)}: ${NUTRIENTS.map((k) => `${f.nutrition![k] ?? '?'}${k === 'kcal' ? ' kcal' : `g ${k}`}`).join(', ')}${DIARY_EXTRAS.filter((k) => f.nutrition!.extra?.[k] !== undefined).map((k) => `, ${f.nutrition!.extra![k]} ${EXTRA_UNITS[k]} ${EXTRA_LABELS[k].toLowerCase()}`).join('')}`
@@ -279,6 +298,24 @@ export function FoodsPage() {
             ))}
           </ul>
           <p className="muted small">Source: USDA FoodData Central (Foundation Foods and SR Legacy). Values per 100 g; blank nutrients are not reported by USDA.</p>
+        </div>
+      )}
+
+      {menuItems.length > 0 && (
+        <div className="group">
+          <h2 className="group-title">{cat === 'restaurant' && chain !== 'all' && !q.trim() ? `${chainOf(chain)?.name} menu` : 'From restaurants'} <span className="count">{menuItems.length}</span></h2>
+          <ul className="food-list">
+            {menuItems.map((i) => (
+              <li key={i.id} className="food-row">
+                <div className="food-main">
+                  <span className="food-name">{restaurantName(i)}<span className="tag">{chainOf(i.chain)?.name}</span></span>
+                  <span className="muted small">{i.group} · 1 serving = {i.serving}: {i.n.kcal} kcal, {i.n.protein ?? '?'}g protein, {i.n.carbs ?? '?'}g carbs, {i.n.fat ?? '?'}g fat</span>
+                </div>
+                <Button size="sm" icon={<Plus size={14} />} onClick={() => addFromMenu(i)} aria-label={`Add ${restaurantName(i)} to my foods`}>Add</Button>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">Official US nutrition published by each restaurant (standard recipes, per serving). {RESTAURANT_CHAINS.filter((c) => menuItems.some((i) => i.chain === c.id)).map((c) => `${c.name}: retrieved ${c.retrieved}.`).join(' ')} Values shown as ? were not published as a number.</p>
         </div>
       )}
 
