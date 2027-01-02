@@ -7,7 +7,7 @@ import { Button, Chips, useConfirm } from '../components/ui';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { planRestaurantImport } from '../lib/restaurantImport';
+import { CSV_TEMPLATE, JSON_TEMPLATE, planRestaurantImport } from '../lib/restaurantImport';
 import { applyBeeFitTheme, BEEFIT_THEMES, readBeeFitTheme, type BeeFitTheme } from '../lib/appearance';
 
 // When hosted on claude.ai the page runs in a sandbox where plain download
@@ -96,6 +96,10 @@ export function SettingsPage() {
     const ids = new Set(add.map((x) => x.id));
     update((d) => ({ ...d, foods: [...d.foods.filter((x) => !ids.has(x.id)), ...add] }));
     toast(`Added ${add.length} restaurant food${add.length === 1 ? '' : 's'}.`);
+  };
+
+  const saveTemplate = async (name: string, text: string) => {
+    try { if ((await saveFile(name, text)) === 'declined') toast('Template not saved.'); } catch { setError('Download could not start.'); }
   };
 
   const exportData = async () => {
@@ -189,9 +193,11 @@ export function SettingsPage() {
 
       {!recovery && <div className="settings-block">
         <h2>Import restaurant foods</h2>
-        <p className="muted">Add restaurant nutrition you have collected (CSV or JSON) to your own foods. It stays on this device and in your backups; nothing is uploaded. Columns: restaurant, item, serving, calories, and optionally variant, protein, carbs, fat, fiber, sugar, sodium, saturated_fat, cholesterol, source_url, retrieved.</p>
+        <p className="muted">Add restaurant nutrition you have collected (CSV or JSON) to your own foods. It stays on this device and in your backups; nothing is uploaded. Required: restaurant, item, serving, calories. Optional: variant, protein, carbs, fat, fiber, sugar, saturated_fat (g), sodium, cholesterol (mg), source_url, retrieved (YYYY-MM-DD). Values are per 1 serving.</p>
         <div className="btn-row">
           <Button icon={<Upload size={18} />} onClick={() => restRef.current?.click()}>Choose restaurant file</Button>
+          <Button variant="ghost" icon={<Download size={18} />} onClick={() => saveTemplate('beefit-restaurant-foods.csv', CSV_TEMPLATE)}>CSV template</Button>
+          <Button variant="ghost" icon={<Download size={18} />} onClick={() => saveTemplate('beefit-restaurant-foods.json', JSON_TEMPLATE)}>JSON template</Button>
           <input ref={restRef} type="file" accept=".csv,.json,text/csv,application/json" hidden aria-label="Restaurant food file" onChange={(e) => importRestaurants(e.target.files?.[0])} />
         </div>
         {restReport.length > 0 && <ul className="muted small" aria-label="Import notes">{restReport.map((r) => <li key={r}>{r}</li>)}</ul>}

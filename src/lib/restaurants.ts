@@ -19,7 +19,7 @@ export interface RestaurantChain {
 export interface RestaurantItem {
   id: string;
   chain: string;
-  /** Menu name as published, including size or variant (e.g. "Medium Chick-fil-A Lemonade"). */
+  /** Menu name, including size or variant (e.g. "French fries, medium"). */
   name: string;
   group: string;
   /** Serving as published (e.g. "183 g"). */
@@ -78,8 +78,23 @@ export function adoptRestaurantFood(foods: Food[], itemId: string): { foods: Foo
 /** Restaurant foods are eaten out: they never become recipe ingredients, pantry items or grocery lines. */
 export const isRestaurantFood = (f: Food) => f.category === 'restaurant' || !!f.restaurant;
 
-/** The restaurant's display name: a library chain's name, or the name an import gave. */
-export const restaurantChainName = (f: Food) => (f.restaurant ? CHAIN_BY_ID.get(f.restaurant.chain)?.name ?? f.restaurant.chain : '');
+/**
+ * Chains whose menus earlier versions bundled. Their published data is no longer distributed, but foods people
+ * saved from them stay in their data unchanged, with these display names.
+ */
+const FORMER_CHAINS: Record<string, string> = { 'chick-fil-a': 'Chick-fil-A', 'five-guys': 'Five Guys' };
+
+/** A restaurant id's display name: a library chain, a formerly bundled chain, or the name an import gave. */
+export const chainDisplayName = (chain: string) => CHAIN_BY_ID.get(chain)?.name ?? FORMER_CHAINS[chain] ?? chain;
+/** The id for a restaurant name, if it is a library chain or a formerly bundled one (name or alias, any punctuation). */
+export function knownChainId(name: string): string | undefined {
+  const key = (s: string) => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
+  const k = key(name);
+  if (!k) return undefined;
+  const chain = RESTAURANT_CHAINS.find((c) => [c.name, ...(c.aliases ?? '').split(' ')].some((n) => n && key(n) === k));
+  return chain?.id ?? Object.entries(FORMER_CHAINS).find(([, n]) => key(n) === k)?.[0];
+}
+export const restaurantChainName = (f: Food) => (f.restaurant ? chainDisplayName(f.restaurant.chain) : '');
 
 /** Where a restaurant food's values come from, for one-line display. */
 export function restaurantSourceLine(f: Food): string | null {
@@ -89,6 +104,10 @@ export function restaurantSourceLine(f: Food): string | null {
   }
   const item = f.restaurant && ITEM_BY_ID.get(f.restaurant.item);
   const chain = f.restaurant && CHAIN_BY_ID.get(f.restaurant.chain);
+  if (f.restaurant && FORMER_CHAINS[f.restaurant.chain]) {
+    const serving = /^1 serving = (.+?)\.(?: Source:|$)/.exec(f.notes ?? '')?.[1];
+    return `Saved from ${FORMER_CHAINS[f.restaurant.chain]} published US nutrition, retrieved ${f.restaurant.retrieved}${serving ? ` · 1 serving = ${serving}` : ''}`;
+  }
   if (!item || !chain) return null;
   return chain.usda
     ? `USDA lab analysis of ${chain.name} (SR Legacy, FDC ${item.fdcId}) · 1 serving = ${item.serving}`

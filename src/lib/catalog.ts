@@ -1,6 +1,6 @@
 import raw from '../data/usda-catalog';
 import type { Category, Extras, Food, FoodSource, LogEntry, Unit, UnitWeight } from '../types';
-import { chainOf, findAdoptedRestaurant, RESTAURANT_ITEMS, restaurantName, restaurantSearchText, type RestaurantItem } from './restaurants';
+import { chainDisplayName, chainOf, findAdoptedRestaurant, RESTAURANT_ITEMS, restaurantName, restaurantSearchText, type RestaurantItem } from './restaurants';
 
 // ---------------------------------------------------------------------------
 // Bundled USDA catalog. It is read-only reference data and never stored as a
@@ -96,7 +96,7 @@ function score(name: string, extra: string, terms: string[]): number {
 
 /** A food linked to a catalog record also matches that record's names, so every catalog food stays findable. */
 function linkedText(f: Food): string {
-  if (f.restaurant) { const c = chainOf(f.restaurant.chain); return c ? `${c.name} ${c.aliases ?? ''}` : f.restaurant.chain; }
+  if (f.restaurant) { const c = chainOf(f.restaurant.chain); return c ? `${c.name} ${c.aliases ?? ''}` : chainDisplayName(f.restaurant.chain); }
   const c = f.source && CATALOG_BY_ID().get(f.source.fdcId);
   return c ? `${catalogName(c)} ${c.usda}` : '';
 }
