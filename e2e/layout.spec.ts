@@ -32,7 +32,9 @@ async function seed(page: Page, theme: string, mode: 'light' | 'dark') {
 }
 
 /** Returns human-readable layout problems for the current screen. */
-function audit(page: Page) {
+async function audit(page: Page) {
+  // Measure with the real font: the web font swaps in after first paint (and a wide fallback stays offline).
+  await page.evaluate(() => document.fonts.ready);
   return page.evaluate(() => {
     const problems: string[] = [];
     const vw = window.innerWidth;
@@ -71,7 +73,8 @@ function audit(page: Page) {
       }
     }
     // Sub-navigation fits without hidden, sideways-scrolled tabs.
-    for (const nav of scope.querySelectorAll('.subnav')) if (nav.scrollWidth > nav.clientWidth + 1) problems.push('sub-navigation is cut off');
+    // (Only judged with the real font; with a wider offline fallback the tabs scroll sideways by design.)
+    if (document.fonts.check('600 14px Atkinson Hyperlegible')) for (const nav of scope.querySelectorAll('.subnav')) if (nav.scrollWidth > nav.clientWidth + 1) problems.push('sub-navigation is cut off');
     const fields = controls.filter((el) => el.matches('input, select, textarea'));
     for (let i = 0; i < fields.length; i++) {
       for (let j = i + 1; j < fields.length; j++) {
