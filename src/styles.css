@@ -93,7 +93,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   width: 100%; white-space: nowrap; display: flex; align-items: center; gap: 0.8rem; padding: 0.65rem 0.8rem;
   border: 0; background: none; border-radius: var(--r-md); cursor: pointer; text-align: left; color: var(--muted); font-weight: 600;
 }
-.nav-item:hover { background: var(--surface); color: var(--ink); }
+@media (hover: hover) { .nav-item:hover { background: var(--surface); color: var(--ink); } }
 .nav-item.is-active { background: var(--surface); color: var(--ink); font-weight: 700; }
 .nav-item.is-active svg { color: var(--basil); }
 .badge {
@@ -120,7 +120,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   flex: 0 0 auto; border: 0; background: none; color: var(--muted); font-weight: 600; font-size: 0.92rem;
   padding: 0.45rem 0.95rem; border-radius: 999px; cursor: pointer; white-space: nowrap; min-height: 2.25rem;
 }
-.subnav-item:hover { color: var(--ink); }
+@media (hover: hover) { .subnav-item:hover { color: var(--ink); } }
 .subnav-item.is-active { background: var(--ink); color: var(--bg); }
 
 /* More hub */
@@ -129,7 +129,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   width: 100%; display: flex; align-items: center; gap: 0.9rem; padding: 0.95rem 1rem; text-align: left; cursor: pointer;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); color: var(--ink);
 }
-.menu-item:hover { border-color: var(--control-border); }
+@media (hover: hover) { .menu-item:hover { border-color: var(--control-border); } }
 .menu-icon { width: 2.5rem; height: 2.5rem; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); color: var(--ink); flex-shrink: 0; }
 .menu-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .menu-item .badge { margin-left: 0; }
@@ -148,7 +148,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
   .sidebar li { flex: 1 1 0; min-width: 0; }
   .nav-item { flex-direction: column; gap: 3px; padding: 0.4rem 0.1rem; font-size: 0.7rem; align-items: center; position: relative; min-height: 3.25rem; justify-content: center; }
   .nav-item:hover, .nav-item.is-active { background: none; }
-  .badge { position: absolute; top: 2px; right: 22%; min-width: 1.1rem; line-height: 1.1rem; font-size: 0.65rem; margin: 0; }
+  .nav-item:hover:not(.is-active) { color: var(--muted); }
+  .nav-item.is-active { color: var(--basil); }
+  .nav-item .badge { position: absolute; top: 2px; right: 22%; min-width: 1.1rem; line-height: 1.1rem; font-size: 0.65rem; margin: 0; }
   .main { padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)); }
   .subnav { width: auto; }
 }
@@ -186,6 +188,9 @@ input:not([type='checkbox']), select, textarea {
 }
 textarea { resize: vertical; line-height: 1.5; }
 input:hover, select:hover, textarea:hover { border-color: var(--control-border-hover); }
+input[type='date'] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; text-align: left; line-height: 1.5; }
+input[type='date']::-webkit-date-and-time-value { text-align: left; min-height: 1.5em; }
+input[type='date']::-webkit-calendar-picker-indicator { margin-inline-start: auto; }
 input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--basil); margin: 0; flex: none; cursor: pointer; }
 .field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
 .field-label { font-weight: 700; font-size: 0.9rem; }
@@ -209,7 +214,7 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
   padding: 0.38rem 0.9rem; border-radius: 999px; border: 1px solid var(--line);
   background: var(--surface); cursor: pointer; font-size: 0.92rem; color: var(--muted);
 }
-.chip:hover { color: var(--ink); border-color: var(--basil); }
+@media (hover: hover) { .chip:hover { color: var(--ink); border-color: var(--basil); } }
 .chip.is-active { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
 
 .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
@@ -327,7 +332,7 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
 /* ---------- Foods ---------- */
 .group { display: flex; flex-direction: column; gap: 0.5rem; }
 .group-title { font-size: 1.05rem; }
-.food-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.5rem; }
+.food-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 0.5rem; }
 .food-row, .pantry-row {
   display: flex; align-items: center; gap: 0.25rem; padding: 0.55rem 0.5rem 0.55rem 0.9rem;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md);
@@ -336,7 +341,7 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
 .food-name { font-weight: 700; }
 
 /* ---------- Recipes ---------- */
-.recipe-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; }
+.recipe-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 1rem; }
 .recipe-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .recipe-card:hover { border-color: color-mix(in srgb, var(--basil) 60%, var(--line)); }
 .recipe-open { display: flex; flex-direction: column; gap: 0.35rem; text-align: left; border: 0; background: none; padding: 1.15rem 1.15rem 0.6rem; cursor: pointer; flex: 1; }
@@ -376,7 +381,7 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
 .quick-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .quick-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .week-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
-.week-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.week-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
 .day { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 0.85rem; display: flex; flex-direction: column; gap: 0.35rem; }
 .day.is-today { border-color: var(--basil); box-shadow: inset 0 3px 0 var(--basil); }
 .day-name { display: flex; align-items: center; justify-content: space-between; font-size: 1.1rem; padding-bottom: 0.25rem; }
@@ -412,13 +417,14 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
 .generate-cta { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; }
 @media (max-width: 640px) { .generate-cta { align-items: stretch; width: 100%; text-align: center; } }
 .add-item { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.add-item > * { min-width: 0; }
 .add-item .add-name { flex: 3 1 220px; width: auto; }
 .add-item .add-qty { flex: 0 1 6rem; width: 6rem; }
 .add-item .add-unit { flex: 0 1 6.5rem; width: 6.5rem; }
 .add-item select:not(.add-unit):not(.add-name) { flex: 1 1 160px; width: auto; }
 .progress { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .progress span { display: block; height: 100%; background: var(--basil); border-radius: inherit; transition: width 0.3s ease; }
-.nutrient-totals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.9rem; }
+.nutrient-totals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 0.9rem; }
 .nutrient-totals li { display: flex; flex-direction: column; gap: 0.3rem; }
 .nt-line { display: flex; justify-content: space-between; gap: 0.5rem; }
 .group-title .btn { margin-left: 0.5rem; }
@@ -472,7 +478,8 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
 .stat-row { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; }
 .stat-row li { display: flex; flex-direction: column; }
 .stat-row strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
-.body-form { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: flex-end; }
+.body-form { display: grid; grid-template-columns: repeat(2, minmax(0, 11rem)) auto auto; gap: 0.5rem 0.75rem; align-items: end; justify-content: start; }
+@media (max-width: 560px) { .body-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .body-form .btn { grid-column: span 2; } .body-form .btn + .btn { margin-top: -0.25rem; } }
 .chart { margin: 0; }
 .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
 .chart-line { fill: none; stroke: var(--basil); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -673,4 +680,16 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
   .nutrient-totals li { gap: 0.2rem; }
   .nutrient-totals .nt-line { flex-direction: column; gap: 0; }
   .nutrient-totals .nt-line .qty { font-size: 0.9rem; }
+}
+
+/* ---------- Narrow phones (iPhone SE, 320 px) ---------- */
+@media (max-width: 380px) {
+  .item-qty { padding-left: 0; }
+  .item-qty input { width: 3.8rem; }
+  .item-qty select { width: 4.6rem; }
+  .item-price input { width: 4.8rem; }
+}
+@media (max-width: 380px) {
+  .subnav { gap: 0.1rem; }
+  .subnav-item { padding-inline: 0.55rem; font-size: 0.84rem; }
 }
