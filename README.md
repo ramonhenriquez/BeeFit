@@ -61,7 +61,7 @@ src/
 
 - All state lives in one JSON-serialisable `AppData` object (`types.ts`).
 - Persistence goes through the synchronous raw-string `StorageAdapter` (`storage.ts`) and `PersistenceSession` (`persistence.ts`), subscribed to by the React context. The adapter must throw on failures. IndexedDB/Dexie and asynchronous/cloud adapters require a separate reviewed milestone; they cannot simply replace this synchronous adapter.
-- Import runs through `parseAppData`; data versions 1–5 are accepted (older ones migrate explicitly, with no write until the next edit). Required v1 collections and fields are validated without repairs or discarded records; missing/wrong collections, malformed selections and unsupported fields cause recovery. Full domain/referential validation is future work. A schema change needs explicit tested migrations; do not simply relabel or bump versions.
+- Import runs through `parseAppData`; data versions 1–6 are accepted (older ones migrate explicitly, with no write until the next edit). Required v1 collections and fields are validated without repairs or discarded records; missing/wrong collections, malformed selections and unsupported fields cause recovery. Full domain/referential validation is future work. A schema change needs explicit tested migrations; do not simply relabel or bump versions.
 - Deleting a recipe removes it from plans; a food used by a recipe can't be deleted until it's removed from those recipes.
 
 ### USDA food catalog
@@ -78,7 +78,15 @@ src/
 - Only public-domain data is bundled. Earlier versions bundled Chick-fil-A and Five Guys menus, whose published nutrition is under personal, noncommercial-use website terms; they were removed. Foods people saved from those menus, and diary entries, stay in their data unchanged and keep working (labelled "Saved from … published US nutrition").
 - Your own restaurant data: Settings → Import restaurant foods reads a CSV or JSON file on the device and adds the rows to your foods (never uploaded; included in backups; usable offline). Fields, units, templates and sources for other chains: [docs/restaurant-import.md](docs/restaurant-import.md).
 - Restaurant items are searched with foods (by restaurant or item name), filtered under Foods → Restaurants, and copied into the user's foods (id `rest-<item>`, category `restaurant`, unit `serving`) the first time they are used, so favorites, recents and remembered servings work and nothing is added twice. They are for the diary only: recipes, pantry and groceries never use them.
-- To update or add a chain, save its official source, add a reader to the build script and run `node scripts/restaurants/build.mjs <folder>`; the build checks every value against the source.
+- To add USDA items, add rows (FDC id and USDA household measure) to `scripts/restaurants/build.mjs` and run it; the build checks every id, brand and measure against the USDA file.
+
+### Training
+
+- `src/data/exercises.ts` is the exercise library: 118 gym exercises with muscle group, primary and secondary muscles, equipment, movement pattern, how it is logged (weight × reps, bodyweight reps, timed hold, or cardio time and distance), and short original instructions and form cues. The first 26 ids are the original starter exercises and never change.
+- New users get the whole library in their exercises. Data from version 5 or earlier gains the exercises added since, except names the user already has; starter exercises the user deleted stay deleted. Details (instructions, muscles) are read from the library by id, so they are not stored in user data.
+- `src/data/routineTemplates.ts`: Upper/Lower (4 days), Push/Pull/Legs (6), Full Body (3), Beginner strength (A/B), Dumbbell only (A/B), Short ab workouts and Rest-day core, with sets and rep ranges. A template day can be started directly or copied into the user's routines to edit; templates themselves are never stored.
+- Logging: previous performance per exercise, weights suggested from the last session (never invented), optional rest timer (chosen during the session), add several exercises at once, reorder/remove during a session. The session in progress is saved as it changes. Completed workouts change only through History → Edit session or Delete.
+- Data version 6 adds `Exercise.measure`, set `seconds`/`distance` (km), planned `repsMax`/`seconds`, session `measure`/`target` snapshots and `settings.restSec`. Weights are kg and distances km; lb users see lb and miles.
 
 ### Starter food reconciliation
 

@@ -104,7 +104,7 @@ describe('valid v2 data stays unchanged', () => {
     input.recipes[0] = { ...input.recipes[0], custom: false, instructions: '', prepMinutes: 0 };
     input.pantry = [{ id: 'stock', foodId: input.foods[0].id, quantity: 0, unit: 'g', available: false }];
     input.grocery = [{ id: 'manual', name: 'Paper towels', quantity: null, unit: null, category: 'other', checked: false, source: 'manual' }];
-    input.settings = { theme: 'dark', listSource: 'quick', subtractPantry: false, keepManualItems: false, weightUnit: 'lb', currency: 'EUR' };
+    input.settings = { theme: 'dark', listSource: 'quick', subtractPantry: false, keepManualItems: false, weightUnit: 'lb', currency: 'EUR', restSec: 90 };
     input.foods[1] = { ...input.foods[1], nutrition: { per: 100, unit: 'g', kcal: 165, protein: 31, carbs: 0, fat: null }, price: { amount: 8.5, per: 1, unit: 'kg' } };
     input.log = [
       { id: 'l1', date: '2026-12-30', slot: 'lunch', kind: 'recipe', recipeId: input.recipes[0].id, servings: 1, name: 'Old name', nutrition: { kcal: 500, protein: null, carbs: 0, fat: 12, incomplete: true } },
@@ -148,12 +148,12 @@ describe('v1 to v2 migration', () => {
     const d = { ...createDefaultData(), foods: structuredClone(SEED_FOODS), recipes: structuredClone(SEED_RECIPES) } as unknown as Record<string, unknown>;
     const { log: _l, exercises: _e, routines: _r, workouts: _w, activeWorkout: _a, body: _b, goals: _g, ...rest } = d;
     const settings = { ...(rest.settings as Record<string, unknown>) };
-    delete settings.weightUnit; delete settings.currency;
+    delete settings.weightUnit; delete settings.currency; delete settings.restSec;
     return { ...rest, version: 1, settings } as Record<string, unknown>;
   };
   it('migrates a valid v1 backup with empty new collections and defaults', () => {
     const parsed = parseAppData(v1());
-    expect(parsed.version).toBe(5);
+    expect(parsed.version).toBe(6);
     expect(parsed.log).toEqual([]); expect(parsed.workouts).toEqual([]); expect(parsed.body).toEqual([]);
     expect(parsed.settings.weightUnit).toBe('kg'); expect(parsed.goals.weeklyBudget).toBeNull();
     expect(parsed.foods).toEqual(SEED_FOODS);
@@ -162,7 +162,7 @@ describe('v1 to v2 migration', () => {
     const raw = JSON.stringify(v1()); const { session, stored, adapter } = savedSession(raw);
     expect(session.getSnapshot().persistence.kind).toBe('saved'); expect(adapter.save).not.toHaveBeenCalled();
     session.update((d) => ({ ...d, settings: { ...d.settings, theme: 'dark' } }));
-    expect(session.save()).toBe(true); expect(JSON.parse(stored()).version).toBe(5);
+    expect(session.save()).toBe(true); expect(JSON.parse(stored()).version).toBe(6);
   });
   it('still rejects v2-only fields inside v1 data', () => {
     expect(() => parseAppData({ ...v1(), log: [] })).toThrow(/not supported/);

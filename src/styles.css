@@ -228,7 +228,7 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
   animation: fade 0.15s ease-out;
 }
 .modal {
-  width: min(520px, 100%); max-height: min(88vh, 860px); display: flex; flex-direction: column;
+  width: min(520px, 100%); min-width: 0; max-height: min(88vh, 860px); display: flex; flex-direction: column;
   background: var(--surface); border-radius: var(--r-lg); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.5);
   animation: rise 0.18s ease-out;
 }
@@ -431,7 +431,29 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
 .price-missing { color: var(--ink); font-style: italic; }
 .workout-active { display: flex; flex-direction: column; gap: 0.75rem; }
 .set-head, .set-row { display: grid; grid-template-columns: 2.5rem 4.5rem 5.5rem minmax(0, 1fr) 2.5rem 2.5rem; gap: 0.4rem; align-items: center; }
-.set-row-plan { grid-template-columns: 3.5rem 4.5rem 5.5rem 2rem 2.5rem; }
+.set-row-plan { grid-template-columns: 3.5rem 4.5rem 4.5rem 5.5rem 2.5rem; }
+.set-row.set-row-edit { grid-template-columns: 2rem 1fr 1fr 2.5rem; }
+.set-row.is-done .set-input { border-color: var(--basil); }
+.set-context { margin: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.set-units { display: none; }
+.rest-bar { display: flex; flex-direction: column; gap: 0.5rem; }
+.rest-count { position: sticky; top: 0.5rem; z-index: 2; display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem;
+  background: var(--surface); border: 1px solid var(--basil); border-radius: var(--r-md); }
+.rest-count strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; margin-right: auto; }
+.exercise-filters { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.5rem; min-width: 0; }
+.exercise-filters select { max-width: 16rem; }
+.exercise-filters .search { flex: none; max-width: none; }
+.exercise-filters .chips { min-width: 0; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.15rem; scrollbar-width: none; }
+.exercise-filters .chip { flex: none; }
+.modal .exercise-filters { position: sticky; top: -0.5rem; z-index: 1; margin: -0.5rem -1.25rem 0; padding: 0.5rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--line); }
+.modal .pick-list { max-height: none; overflow: visible; }
+.ing-actions .push-end { margin-left: auto; }
+.pick-item input[type=checkbox] { width: 1.3rem; height: 1.3rem; flex: none; }
+.pick-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.exercise-item summary { cursor: pointer; }
+.exercise-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 0.75rem; margin: 0.5rem 0; }
+.exercise-facts dt { color: var(--muted); }
+.exercise-facts dd { margin: 0; }
 .set-input { width: 100%; min-height: 2.2rem; padding: 0.3rem 0.45rem; text-align: right; }
 .history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .history-list summary { cursor: pointer; }
@@ -439,7 +461,10 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
 .history-ex ol { margin: 0.2rem 0 0; padding-left: 1.4rem; }
 @media (max-width: 560px) {
   .set-head { display: none; }
+  .set-units { display: block; }
   .set-row { grid-template-columns: 2rem 1fr 1fr 2.5rem 2.5rem; }
+  .set-row.set-row-plan { grid-template-columns: 3rem 1fr 1fr 1fr 2.5rem; }
+  .set-row.set-row-edit { grid-template-columns: 2rem 1fr 1fr 2.5rem; }
   .set-row > input:not([type]) { grid-column: 2 / -1; grid-row: 2; }
 }
 .progress-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1rem; align-items: start; }
@@ -610,3 +635,8 @@ input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--ba
 .review-list .check input { margin-top: 0.2rem; }
 .block { display: block; }
 .fav-mark { color: var(--basil); }
+
+.freq-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.freq-table th, .freq-table td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); }
+.freq-table th { color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+.freq-table td.num, .freq-table th.num { text-align: right; }

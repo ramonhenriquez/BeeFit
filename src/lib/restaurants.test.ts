@@ -6,6 +6,7 @@ import {
   adoptRestaurantFood, findAdoptedRestaurant, isRestaurantFood, RESTAURANT_CHAINS, restaurantChainName, RESTAURANT_ITEMS, restaurantItem, restaurantSourceLine, restaurantToFood,
 } from './restaurants';
 import { createDefaultData, parseAppData } from './storage';
+import { asVersion } from '../test/legacy';
 import type { AppData, Food, Recipe } from '../types';
 
 const sandwich = restaurantItem('mcdonalds-170720')!; // Big Mac, USDA FDC 170720
@@ -126,21 +127,21 @@ describe('foods saved from a formerly bundled menu', () => {
 });
 
 describe('persistence', () => {
-  it('round-trips restaurant foods, favorites and snapshots in a version 5 backup', () => {
+  it('round-trips restaurant foods, favorites and snapshots in a version 6 backup', () => {
     const d: AppData = createDefaultData();
     const f = { ...restaurantToFood(sandwich), favorite: true };
     d.foods = [...d.foods, f];
     d.log = [logFood(f, 0.5, 'serving', '2027-01-02', 'dinner')];
     const parsed = parseAppData(JSON.parse(JSON.stringify(d)));
-    expect(parsed.version).toBe(5);
+    expect(parsed.version).toBe(6);
     expect(parsed.foods[parsed.foods.length - 1]).toEqual(f);
     expect(parsed.log).toEqual(d.log);
   });
 
   it('keeps loading version 4 backups, and rejects restaurant data labelled with an older version', () => {
-    const v4 = { ...createDefaultData(), version: 4 };
+    const v4 = asVersion(createDefaultData(), 4);
     expect(parseAppData(JSON.parse(JSON.stringify(v4))).foods).toEqual(createDefaultData().foods);
-    const bad = { ...v4, foods: [...v4.foods, restaurantToFood(sandwich)] };
+    const bad = { ...v4, foods: [...(v4.foods as Food[]), restaurantToFood(sandwich)] };
     expect(() => parseAppData(JSON.parse(JSON.stringify(bad)))).toThrow(/not supported|does not support/);
   });
 });

@@ -29,7 +29,7 @@ test('USDA catalog: search, serving size, favorites, recents, foods page and rec
   await dialog.getByRole('button', { name: 'Add to diary' }).click();
   await expect.poll(async () => (await data(page)).log.length).toBe(1);
   let saved = await data(page);
-  expect(saved.version).toBe(5);
+  expect(saved.version).toBe(6);
   expect(saved.log[0]).toMatchObject({ foodId: 'usda-173410', quantity: 113, unit: 'g', nutrition: { kcal: 810.2, fat: 91.6, extra: { sodium: 726.6 } } });
   expect(saved.foods.filter((f) => f.id === 'usda-173410')).toEqual([expect.objectContaining({ favorite: true, source: { dataset: 'sr_legacy', fdcId: 173410, version: '2018-04' } })]);
   await expect(page.getByTestId('extra-totals')).toContainText('Sodium 726.6 mg');

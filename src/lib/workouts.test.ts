@@ -32,7 +32,7 @@ describe('library and routines', () => {
     expect(bench).toMatchObject({ muscle: 'chest', equipment: 'barbell' });
     const v1 = JSON.parse(JSON.stringify({ ...data, foods: SEED_FOODS, recipes: SEED_RECIPES }));
     for (const k of ['log', 'exercises', 'routines', 'workouts', 'activeWorkout', 'body', 'goals']) delete v1[k];
-    delete v1.settings.weightUnit; delete v1.settings.currency; v1.version = 1;
+    delete v1.settings.weightUnit; delete v1.settings.currency; delete v1.settings.restSec; v1.version = 1;
     const m = parseAppData(v1);
     expect(m.exercises).toEqual(data.exercises); expect(m.routines).toEqual([]); expect(m.activeWorkout).toBeNull();
   });
@@ -58,7 +58,7 @@ describe('sessions', () => {
     a.exercises[0].sets[1].done = false;
     const w = finishWorkout(a, at(47))!;
     expect(w).toEqual({ id: a.id, date: '2026-12-31', name: 'Strength A', routineId: 'rt-1', durationMin: 47,
-      exercises: [{ name: 'Back squat', exerciseId: squat.id, sets: [{ reps: 5, weight: 102.5, notes: 'felt easy' }] }] });
+      exercises: [{ name: 'Back squat', exerciseId: squat.id, measure: 'weight', sets: [{ reps: 5, weight: 102.5, notes: 'felt easy' }] }] });
     expect(volumeKg(w)).toBe(513);
   });
   it('returns null when nothing was completed; quick workouts start empty', () => {

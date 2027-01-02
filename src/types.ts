@@ -210,18 +210,30 @@ export const EQUIPMENT_LABELS: Record<Equipment, string> = {
   bodyweight: 'Bodyweight', band: 'Band', other: 'Other',
 };
 
-export interface Exercise { id: string; name: string; muscle: Muscle; equipment: Equipment; custom?: boolean }
+/** What a set records: reps × weight, reps (optionally with added weight), a hold time, or cardio time and distance. */
+export const MEASURES = ['weight', 'bodyweight', 'time', 'cardio'] as const;
+export type Measure = (typeof MEASURES)[number];
+export const MEASURE_LABELS: Record<Measure, string> = { weight: 'Weight × reps', bodyweight: 'Bodyweight reps', time: 'Timed hold', cardio: 'Cardio (time, distance)' };
+export const MOVEMENTS = ['push', 'pull', 'squat', 'hinge', 'lunge', 'carry', 'isolation', 'core', 'power', 'cardio'] as const;
+export type Movement = (typeof MOVEMENTS)[number];
+export const MOVEMENT_LABELS: Record<Movement, string> = {
+  push: 'Push', pull: 'Pull', squat: 'Squat', hinge: 'Hinge', lunge: 'Lunge', carry: 'Carry', isolation: 'Isolation', core: 'Core', power: 'Power', cardio: 'Cardio',
+};
+
+/** measure: absent on exercises saved before data version 6 (the library's value, else weight × reps, applies). */
+export interface Exercise { id: string; name: string; muscle: Muscle; equipment: Equipment; custom?: boolean; measure?: Measure }
 
 /** All stored weights are kilograms; settings.weightUnit only affects display and input. */
-export interface PlannedSet { reps: number; weight?: number }
+/** reps is the target (or low end of repsMax's range); seconds is a timed target; cardio targets minutes as seconds. */
+export interface PlannedSet { reps: number; repsMax?: number; weight?: number; seconds?: number }
 export interface RoutineExercise { exerciseId: string; sets: PlannedSet[] }
 /** A reusable plan. Never referenced by completed sessions' values. */
 export interface Routine { id: string; name: string; notes?: string; exercises: RoutineExercise[] }
 
-/** weight in kg; 0 means bodyweight. */
-export interface WorkoutSet { reps: number; weight: number; notes?: string }
-/** name is a snapshot so history survives exercise edits/deletion. */
-export interface WorkoutExercise { name: string; exerciseId?: string; sets: WorkoutSet[] }
+/** weight in kg; 0 means bodyweight. seconds: hold or cardio duration. distance in km (cardio). reps is 0 for timed and cardio sets. */
+export interface WorkoutSet { reps: number; weight: number; seconds?: number; distance?: number; notes?: string }
+/** name and measure are snapshots so history survives exercise edits/deletion. */
+export interface WorkoutExercise { name: string; exerciseId?: string; measure?: Measure; sets: WorkoutSet[] }
 /** A completed session (history). */
 export interface Workout {
   id: string;
@@ -235,7 +247,8 @@ export interface Workout {
 }
 /** The session in progress; sets are ticked off as they are completed. */
 export interface ActiveWorkout extends Omit<Workout, 'exercises'> {
-  exercises: (Omit<WorkoutExercise, 'sets'> & { sets: (WorkoutSet & { done: boolean })[] })[];
+  /** target: the plan it came from, e.g. "3 × 8–12", shown while logging. */
+  exercises: (Omit<WorkoutExercise, 'sets'> & { target?: string; sets: (WorkoutSet & { done: boolean })[] })[];
   startedAt: string;
 }
 
@@ -258,6 +271,8 @@ export interface Settings {
   weightUnit: 'kg' | 'lb';
   /** ISO 4217 code used to format prices. */
   currency: string;
+  /** Rest timer after a completed set, in seconds; 0 = off. */
+  restSec: number;
 }
 
 export interface AppData {
@@ -282,4 +297,4 @@ export interface AppData {
   removedStarters?: string[];
 }
 
-export const DATA_VERSION = 5;
+export const DATA_VERSION = 6;
