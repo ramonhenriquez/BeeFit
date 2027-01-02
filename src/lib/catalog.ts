@@ -96,7 +96,7 @@ function score(name: string, extra: string, terms: string[]): number {
 
 /** A food linked to a catalog record also matches that record's names, so every catalog food stays findable. */
 function linkedText(f: Food): string {
-  if (f.restaurant) { const c = chainOf(f.restaurant.chain); return `${c?.name ?? ''} ${c?.aliases ?? ''}`; }
+  if (f.restaurant) { const c = chainOf(f.restaurant.chain); return c ? `${c.name} ${c.aliases ?? ''}` : f.restaurant.chain; }
   const c = f.source && CATALOG_BY_ID().get(f.source.fdcId);
   return c ? `${catalogName(c)} ${c.usda}` : '';
 }

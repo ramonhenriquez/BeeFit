@@ -9,7 +9,7 @@ import { formatMoney } from '../lib/budget';
 import { formatQuantity } from '../lib/units';
 import { uid } from '../lib/id';
 import { CATALOG } from '../lib/catalog';
-import { chainOf, findAdoptedRestaurant, RESTAURANT_CHAINS, RESTAURANT_ITEMS, restaurantName, restaurantSourceLine, type RestaurantItem } from '../lib/restaurants';
+import { chainOf, findAdoptedRestaurant, restaurantChainName, RESTAURANT_CHAINS, RESTAURANT_ITEMS, restaurantName, restaurantSourceLine, type RestaurantItem } from '../lib/restaurants';
 import { pendingStarterFoods, starterFoodUpdate } from '../lib/starter';
 import { Button, CategorySelect, Chips, EmptyState, Field, IconButton, Modal, NoResults, NumberInput, SearchInput, UnitSelect, useConfirm } from '../components/ui';
 
@@ -186,6 +186,9 @@ export function FoodsPage() {
     setReviewing(false);
   };
 
+  // Restaurants that only the user's imported foods name get their own filter chip.
+  const importedChains = useMemo(() => [...new Set(data.foods.map((f) => f.restaurant?.chain).filter((c): c is string => !!c && !chainOf(c)))].sort(), [data.foods]);
+
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     return data.foods
@@ -248,7 +251,7 @@ export function FoodsPage() {
           options={[{ value: 'all', label: 'All' }, { value: 'fav', label: '★ Favorites' }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c].split(',')[0] }))]} />
         {cat === 'restaurant' && (
           <Chips label="Filter by restaurant" value={chain} onChange={setChain}
-            options={[{ value: 'all', label: 'All restaurants' }, ...RESTAURANT_CHAINS.map((c) => ({ value: c.id, label: c.name }))]} />
+            options={[{ value: 'all', label: 'All restaurants' }, ...RESTAURANT_CHAINS.map((c) => ({ value: c.id, label: c.name })), ...importedChains.map((c) => ({ value: c, label: c }))]} />
         )}
       </div>
 
@@ -266,7 +269,7 @@ export function FoodsPage() {
             {items.map((f) => (
               <li key={f.id} className="food-row">
                 <div className="food-main">
-                  <span className="food-name">{f.name}{f.source ? <span className="tag">USDA</span> : f.restaurant ? <span className="tag">{chainOf(f.restaurant.chain)?.name ?? 'Restaurant'}</span> : f.custom && <span className="tag">Yours</span>}</span>
+                  <span className="food-name">{f.name}{f.source ? <span className="tag">USDA</span> : f.restaurant ? <span className="tag">{restaurantChainName(f) || 'Restaurant'}</span> : f.custom && <span className="tag">Yours</span>}</span>
                   <span className="muted small">Usually {formatQuantity(f.defaultQuantity, f.defaultUnit)}{f.notes ? `. ${f.notes}` : ''}</span>
                   <span className="muted small">{f.nutrition
                     ? `Per ${formatQuantity(f.nutrition.per, f.nutrition.unit)}: ${NUTRIENTS.map((k) => `${f.nutrition![k] ?? '?'}${k === 'kcal' ? ' kcal' : `g ${k}`}`).join(', ')}${DIARY_EXTRAS.filter((k) => f.nutrition!.extra?.[k] !== undefined).map((k) => `, ${f.nutrition!.extra![k]} ${EXTRA_UNITS[k]} ${EXTRA_LABELS[k].toLowerCase()}`).join('')}`

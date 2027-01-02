@@ -128,7 +128,7 @@ test('reset cancellation preserves raw bytes; confirmation archives them before 
 test('restore a valid file only after confirmation, preserving the corrupt original', async ({ page }) => {
   const raw = '{broken'; const restored = createDefaultData(); restored.settings.theme = 'dark';
   await seed(page, raw); await page.goto('/');
-  await page.locator('input[type=file]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(restored)) });
+  await page.getByLabel('Backup file').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(restored)) });
   await expect(page.getByRole('dialog')).toBeVisible(); expect(await saved(page)).toBe(raw);
   await page.getByRole('button', { name: 'Import backup', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();

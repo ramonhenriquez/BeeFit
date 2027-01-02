@@ -7,6 +7,7 @@ import { Button, Chips, useConfirm } from '../components/ui';
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { planRestaurantImport } from '../lib/restaurantImport';
 import { applyBeeFitTheme, BEEFIT_THEMES, readBeeFitTheme, type BeeFitTheme } from '../lib/appearance';
 
 // When hosted on claude.ai the page runs in a sandbox where plain download
@@ -42,6 +43,8 @@ export function SettingsPage() {
   const recovery = persistence.kind === 'recovery' ? persistence : null;
   const confirm = useConfirm();
   const fileRef = useRef<HTMLInputElement>(null);
+  const restRef = useRef<HTMLInputElement>(null);
+  const [restReport, setRestReport] = useState<string[]>([]);
   const [appearance, setAppearance] = useState<BeeFitTheme>(readBeeFitTheme);
   const [paste, setPaste] = useState('');
   const [error, setError] = useState('');
@@ -71,6 +74,28 @@ export function SettingsPage() {
     if (!f) return;
     try { await doImport(await f.text()); } catch { setError('Couldn’t read that file.'); }
     if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const importRestaurants = async (f?: File) => {
+    if (restRef.current) restRef.current.value = '';
+    if (!f) return;
+    setError(''); setRestReport([]);
+    let plan;
+    try { plan = planRestaurantImport(await f.text(), data.foods); } catch (e) {
+      setError(e instanceof SyntaxError ? 'That file isn’t valid JSON.' : e instanceof Error ? e.message : 'Couldn’t read that file.');
+      return;
+    }
+    const report = [
+      ...(plan.duplicates.length ? [`Already in your foods, skipped (${plan.duplicates.length}): ${plan.duplicates.slice(0, 10).join(', ')}${plan.duplicates.length > 10 ? '…' : ''}`] : []),
+      ...plan.errors.slice(0, 20), ...(plan.errors.length > 20 ? [`…and ${plan.errors.length - 20} more rows with problems.`] : []),
+    ];
+    setRestReport(report);
+    if (!plan.add.length) { toast('No new restaurant foods to import.'); return; }
+    const add = plan.add;
+    if (!(await confirm({ title: `Add ${add.length} restaurant food${add.length === 1 ? '' : 's'}?`, message: `They are added to your foods on this device and included in backups. Existing foods are not changed.${plan.errors.length ? ` ${plan.errors.length} row${plan.errors.length === 1 ? ' has' : 's have'} problems and will be skipped.` : ''}`, confirmLabel: 'Add foods' }))) return;
+    const ids = new Set(add.map((x) => x.id));
+    update((d) => ({ ...d, foods: [...d.foods.filter((x) => !ids.has(x.id)), ...add] }));
+    toast(`Added ${add.length} restaurant food${add.length === 1 ? '' : 's'}.`);
   };
 
   const exportData = async () => {
@@ -156,11 +181,21 @@ export function SettingsPage() {
         <p className="muted">Importing requires confirmation. If the original saved copy cannot be preserved, replacement is stopped.</p>
         <div className="btn-row">
           <Button disabled={recovery?.reason === 'unavailable'} icon={<Upload size={18} />} onClick={() => fileRef.current?.click()}>Choose backup file</Button>
-          <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+          <input ref={fileRef} type="file" accept="application/json,.json" hidden aria-label="Backup file" onChange={(e) => onFile(e.target.files?.[0])} />
         </div>
         <textarea rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="…or paste backup JSON here" aria-label="Paste backup JSON" />
         <div className="btn-row"><Button disabled={!paste.trim() || recovery?.reason === 'unavailable'} onClick={() => doImport(paste)}>Import pasted JSON</Button></div>
       </div>
+
+      {!recovery && <div className="settings-block">
+        <h2>Import restaurant foods</h2>
+        <p className="muted">Add restaurant nutrition you have collected (CSV or JSON) to your own foods. It stays on this device and in your backups; nothing is uploaded. Columns: restaurant, item, serving, calories, and optionally variant, protein, carbs, fat, fiber, sugar, sodium, saturated_fat, cholesterol, source_url, retrieved.</p>
+        <div className="btn-row">
+          <Button icon={<Upload size={18} />} onClick={() => restRef.current?.click()}>Choose restaurant file</Button>
+          <input ref={restRef} type="file" accept=".csv,.json,text/csv,application/json" hidden aria-label="Restaurant food file" onChange={(e) => importRestaurants(e.target.files?.[0])} />
+        </div>
+        {restReport.length > 0 && <ul className="muted small" aria-label="Import notes">{restReport.map((r) => <li key={r}>{r}</li>)}</ul>}
+      </div>}
 
       <div className="settings-block">
         <h2>Start over</h2>

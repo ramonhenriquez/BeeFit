@@ -5,7 +5,7 @@ import type { Food, Goals, LogEntry, LoggedNutrition, Macros, Slot, Unit } from 
 import { DIARY_EXTRAS, EXTRA_LABELS, EXTRA_UNITS, NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS, SLOTS, SLOT_LABELS } from '../types';
 import { dayTotals, extraTotals, foodNutrition, formatNutrient, isoDate, logFood, logRecipe, resizeEntry, shiftDate } from '../lib/nutrition';
 import { catalogName, lastServing, recentFoodIds, searchFoods, SOURCE_LABEL, type SearchHit } from '../lib/catalog';
-import { chainOf, restaurantFoodId, restaurantName, restaurantSourceLine } from '../lib/restaurants';
+import { chainOf, restaurantChainName, restaurantFoodId, restaurantName, restaurantSourceLine } from '../lib/restaurants';
 import { formatQuantity } from '../lib/units';
 import { Button, Chips, EmptyState, Field, FoodSelect, IconButton, Modal, NoResults, NumberInput, SearchInput, UnitSelect } from '../components/ui';
 
@@ -43,7 +43,7 @@ function AddEntry({ date, slot: slot0, onClose }: { date: string; slot: Slot; on
   const toggleFavorite = (f: Food) => update((d) => ({ ...d, foods: d.foods.map((x) => (x.id === f.id ? { ...x, favorite: !x.favorite || undefined } : x)) }));
   const preview = selected && qty > 0 ? foodNutrition(selected, qty, unit) : null;
   const hitInfo = (h: SearchHit) => h.kind === 'mine'
-    ? { id: h.food.id, name: h.food.name, tag: h.food.restaurant ? chainOf(h.food.restaurant.chain)?.name ?? 'Restaurant' : h.food.source ? 'USDA' : h.food.custom ? 'Yours' : 'Built-in', pick: () => h.food }
+    ? { id: h.food.id, name: h.food.name, tag: h.food.restaurant ? restaurantChainName(h.food) || 'Restaurant' : h.food.source ? 'USDA' : h.food.custom ? 'Yours' : 'Built-in', pick: () => h.food }
     : h.kind === 'catalog'
       ? { id: `usda-${h.item.fdcId}`, name: catalogName(h.item), tag: 'USDA', pick: () => adoptFood(h.item.fdcId) }
       : { id: restaurantFoodId(h.item.id), name: restaurantName(h.item), tag: chainOf(h.item.chain)?.name ?? 'Restaurant', pick: () => adoptRestaurant(h.item.id) };

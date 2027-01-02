@@ -67,3 +67,44 @@ test('restaurant foods: filter by restaurant, log fractional servings offline, a
   const pantryOptions = await page.getByRole('combobox', { name: 'Food' }).locator('option').allTextContents();
   expect(pantryOptions.some((o) => /Chick-fil-A|Five Guys/.test(o))).toBe(false);
 });
+
+test('restaurant import: a CSV adds validated foods that log, favorite and back up like library foods', async ({ page }) => {
+  await page.addInitScript(({ raw, key }) => {
+    if (!sessionStorage.getItem('r:seeded')) { localStorage.setItem(key, raw); sessionStorage.setItem('r:seeded', '1'); }
+  }, { raw: JSON.stringify(createDefaultData()), key: STORAGE_KEY });
+  const csv = 'restaurant,item,serving,calories,protein,carbs,fat,source_url,retrieved\n'
+    + 'Example Grill,Chicken bowl,1 bowl (510 g),650,45,60,22,https://example.com/n,2027-01-02\n'
+    + 'Example Grill,Bad row,1 item,lots,,,,,\n';
+  await page.goto('/#/settings');
+  const file = { name: 'grill.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) };
+  await page.getByLabel('Restaurant food file').setInputFiles(file);
+  await page.getByRole('dialog').getByRole('button', { name: 'Add foods' }).click();
+  await expect(page.getByRole('list', { name: 'Import notes' })).toContainText('Row 2: calories "lots" is not a number');
+  await expect.poll(async () => (await data(page)).foods.filter((f) => f.restaurant?.chain === 'Example Grill').length).toBe(1);
+
+  // Importing the same file again adds nothing.
+  await page.getByLabel('Restaurant food file').setInputFiles(file);
+  await expect(page.getByRole('list', { name: 'Import notes' })).toContainText('Already in your foods, skipped (1): Chicken bowl (Example Grill)');
+  expect((await data(page)).foods.filter((f) => f.restaurant?.chain === 'Example Grill')).toHaveLength(1);
+
+  // It gets its own restaurant chip in Foods.
+  await page.goto('/#/foods');
+  await page.getByRole('radio', { name: 'Restaurants' }).click();
+  await page.getByRole('radiogroup', { name: 'Filter by restaurant' }).getByRole('radio', { name: 'Example Grill' }).click();
+  await expect(page.locator('.food-row')).toHaveCount(1);
+
+  // Diary: search, source line, half serving, favorite.
+  await page.goto('/#/diary');
+  await page.getByRole('button', { name: 'Add lunch' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('searchbox').fill('example grill bowl');
+  await dialog.getByRole('list', { name: 'Search results' }).getByRole('button', { name: /^Chicken bowl \(Example Grill\)/ }).click();
+  await expect(dialog.getByText('Imported Example Grill data, retrieved 2027-01-02 · 1 serving = 1 bowl (510 g)')).toBeVisible();
+  await dialog.getByRole('group', { name: 'Serving sizes' }).getByRole('button', { name: '½ serving' }).click();
+  await dialog.getByRole('button', { name: 'Add to favorites' }).click();
+  await dialog.getByRole('button', { name: 'Add to diary' }).click();
+  await expect.poll(async () => (await data(page)).log.length).toBe(1);
+  const saved = await data(page);
+  expect(saved.log[0]).toMatchObject({ quantity: 0.5, unit: 'serving', nutrition: { kcal: 325 } });
+  expect(saved.foods.find((f) => f.restaurant?.chain === 'Example Grill')).toMatchObject({ favorite: true });
+});
