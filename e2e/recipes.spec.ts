@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { AppData } from '../src/types';
 import { createDefaultData, STORAGE_KEY } from '../src/lib/storage';
+import { asVersion } from '../src/test/legacy';
 import { SEED_FOODS, SEED_RECIPES } from '../src/data/seed';
 
 const data = (page: Page): Promise<AppData> => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), STORAGE_KEY);
@@ -47,7 +48,7 @@ test('recipe library: categories, favorites, nutrition, scaling and duplicating'
 });
 
 test('existing users: review starter nutrition and add library recipes without losing anything', async ({ page }) => {
-  const legacy = { ...createDefaultData(), version: 3, foods: structuredClone(SEED_FOODS), recipes: structuredClone(SEED_RECIPES) };
+  const legacy = { ...(asVersion(createDefaultData(), 3) as unknown as AppData), foods: structuredClone(SEED_FOODS), recipes: structuredClone(SEED_RECIPES) };
   delete (legacy as Partial<AppData>).removedStarters;
   legacy.recipes[0] = { ...legacy.recipes[0], name: 'My chicken and rice' };
   legacy.log = [{ id: 'l1', date: '2026-12-31', slot: 'breakfast', kind: 'food', foodId: 'eggs', name: 'Eggs', quantity: 2, unit: 'piece', nutrition: { kcal: null, protein: null, carbs: null, fat: null, incomplete: false } }];
@@ -61,7 +62,7 @@ test('existing users: review starter nutrition and add library recipes without l
   await dialog.getByRole('button', { name: 'Apply to 76 foods' }).click();
   await expect.poll(async () => (await data(page)).foods.find((f) => f.id === 'eggs')?.source?.fdcId).toBe(748967);
   let saved = await data(page);
-  expect(saved.version).toBe(5);
+  expect(saved.version).toBe(6);
   expect(saved.foods).toHaveLength(84);
   expect(saved.foods.find((f) => f.id === 'white-fish')?.nutrition).toBeUndefined(); // unresolved: left for review
   expect(saved.foods.find((f) => f.id === 'milk')).toMatchObject({ name: 'Milk', defaultUnit: 'ml', notes: expect.stringContaining('2% reduced-fat milk') });

@@ -36,7 +36,7 @@ test('body weight add/edit/delete with trend, and exercise progress from history
 
   const ex = page.getByRole('article', { name: 'Exercise progress' });
   await expect(ex.getByTestId('exercise-best')).toHaveText('154.3 lb × 5');
-  await expect(ex.getByText('5×154.3, 6×143.3 lb', { exact: false })).toBeVisible();
+  await expect(ex.getByText('5 × 154.3 lb, 6 × 143.3 lb', { exact: false })).toBeVisible();
   await page.screenshot({ path: 'test-results/progress.png', fullPage: true });
   expect((await data(page)).workouts).toEqual(seed.workouts);
 });

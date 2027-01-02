@@ -1,6 +1,6 @@
 import type { AppData, BodyEntry, Category, Food, Goals, GroceryItem, LogEntry, LoggedNutrition, MealSelection, MaybeMacros, Nutrition, PantryItem, Price, Recipe, Settings, Unit, WeekPlan, Workout, Exercise, Routine, ActiveWorkout, WorkoutExercise, Extras, ExtraKey, FoodSource, Portion, RecipeTag, UnitWeight } from '../types';
-import { CATEGORIES, DATA_VERSION, RECIPE_TAGS, DAYS, DIARY_EXTRAS, EQUIPMENT, EXTRA_NUTRIENTS, MUSCLES, NUTRIENTS, SLOTS, UNITS } from '../types';
-import { SEED_EXERCISES } from '../data/exercises';
+import { CATEGORIES, DATA_VERSION, RECIPE_TAGS, DAYS, DIARY_EXTRAS, EQUIPMENT, EXTRA_NUTRIENTS, MEASURES, MUSCLES, NUTRIENTS, SLOTS, UNITS } from '../types';
+import { DEFAULT_EXERCISES, missingLibraryExercises } from '../data/exercises';
 import { SEED_FOODS, SEED_RECIPES } from '../data/seed';
 import { addLibraryRecipes, applyStarterNutrition, LIBRARY_RECIPES } from './starter';
 
@@ -61,7 +61,7 @@ export function createDefaultData(): AppData {
     pantry: [],
     settings: { ...DEFAULT_SETTINGS },
     log: [],
-    exercises: SEED_EXERCISES.map((x) => ({ ...x })),
+    exercises: DEFAULT_EXERCISES(),
     routines: [],
     workouts: [],
     activeWorkout: null,
@@ -72,7 +72,7 @@ export function createDefaultData(): AppData {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'dark', listSource: 'both', subtractPantry: true, keepManualItems: true, weightUnit: 'kg', currency: 'USD',
+  theme: 'dark', listSource: 'both', subtractPantry: true, keepManualItems: true, weightUnit: 'kg', currency: 'USD', restSec: 90,
 };
 export const DEFAULT_GOALS: Goals = { kcal: 2200, protein: 140, carbs: 250, fat: 70, weeklyBudget: null };
 
@@ -244,18 +244,21 @@ function logEntry(v: unknown, i: number, version: number): LogEntry {
   throw new ImportError(`"${name}.kind" is missing or invalid.`);
 }
 
-function exercise(v: unknown, i: number): Exercise {
+const isMeasure = (m: unknown): m is Exercise['measure'] & string => isStr(m) && (MEASURES as readonly string[]).includes(m);
+
+function exercise(v: unknown, i: number, ver: number): Exercise {
   const name = `exercises[${i}]`;
-  const x = object(v, name, ['id', 'name', 'muscle', 'equipment', 'custom']);
+  const x = object(v, name, ver >= 6 ? ['id', 'name', 'muscle', 'equipment', 'custom', 'measure'] : ['id', 'name', 'muscle', 'equipment', 'custom']);
   return {
     id: field(x.id, `${name}.id`, isName), name: field(x.name, `${name}.name`, isName),
     muscle: field(x.muscle, `${name}.muscle`, (m): m is Exercise['muscle'] => isStr(m) && (MUSCLES as readonly string[]).includes(m)),
     equipment: field(x.equipment, `${name}.equipment`, (m): m is Exercise['equipment'] => isStr(m) && (EQUIPMENT as readonly string[]).includes(m)),
     custom: optional(x.custom, `${name}.custom`, isBool),
+    measure: optional(x.measure, `${name}.measure`, isMeasure),
   };
 }
 
-function routine(v: unknown, i: number): Routine {
+function routine(v: unknown, i: number, ver: number): Routine {
   const name = `routines[${i}]`;
   const x = object(v, name, ['id', 'name', 'notes', 'exercises']);
   return {
@@ -268,26 +271,33 @@ function routine(v: unknown, i: number): Routine {
         exerciseId: field(e.exerciseId, `${label}.exerciseId`, isName),
         sets: arr(e.sets, `${label}.sets`, (v, k) => {
           const sl = `${label}.sets[${k}]`;
-          const st = object(v, sl, ['reps', 'weight']);
-          return { reps: field(st.reps, `${sl}.reps`, isNonNegative), weight: optional(st.weight, `${sl}.weight`, isNonNegative) };
+          const st = object(v, sl, ver >= 6 ? ['reps', 'repsMax', 'weight', 'seconds'] : ['reps', 'weight']);
+          return {
+            reps: field(st.reps, `${sl}.reps`, isNonNegative), repsMax: optional(st.repsMax, `${sl}.repsMax`, isNonNegative),
+            weight: optional(st.weight, `${sl}.weight`, isNonNegative), seconds: optional(st.seconds, `${sl}.seconds`, isNonNegative),
+          };
         }),
       };
     }),
   };
 }
 
-function sessionExercises<D extends boolean>(v: unknown, name: string, draft: D) {
+function sessionExercises<D extends boolean>(v: unknown, name: string, draft: D, ver: number) {
   return arr(v, `${name}.exercises`, (v, j) => {
     const label = `${name}.exercises[${j}]`;
-    const e = object(v, label, ['name', 'exerciseId', 'sets']);
+    const e = object(v, label, ver < 6 ? ['name', 'exerciseId', 'sets'] : draft ? ['name', 'exerciseId', 'measure', 'target', 'sets'] : ['name', 'exerciseId', 'measure', 'sets']);
     return {
       name: field(e.name, `${label}.name`, isName),
       exerciseId: optional(e.exerciseId, `${label}.exerciseId`, isName),
+      measure: optional(e.measure, `${label}.measure`, isMeasure),
+      ...(draft ? { target: optional(e.target, `${label}.target`, isStr) } : {}),
       sets: arr(e.sets, `${label}.sets`, (v, k) => {
         const sl = `${label}.sets[${k}]`;
-        const st = object(v, sl, draft ? ['reps', 'weight', 'notes', 'done'] : ['reps', 'weight', 'notes']);
+        const keys = ver >= 6 ? ['reps', 'weight', 'seconds', 'distance', 'notes'] : ['reps', 'weight', 'notes'];
+        const st = object(v, sl, draft ? [...keys, 'done'] : keys);
         const set = {
           reps: field(st.reps, `${sl}.reps`, isNonNegative), weight: field(st.weight, `${sl}.weight`, isNonNegative),
+          seconds: optional(st.seconds, `${sl}.seconds`, isNonNegative), distance: optional(st.distance, `${sl}.distance`, isNonNegative),
           notes: optional(st.notes, `${sl}.notes`, isStr),
         };
         return draft ? { ...set, done: field(st.done, `${sl}.done`, isBool) } : set;
@@ -308,19 +318,19 @@ function sessionBase(x: Record<string, unknown>, name: string) {
   };
 }
 
-function workout(v: unknown, i: number): Workout {
+function workout(v: unknown, i: number, ver: number): Workout {
   const name = `workouts[${i}]`;
   const x = object(v, name, SESSION_KEYS);
-  return { ...sessionBase(x, name), exercises: sessionExercises(x.exercises, name, false) as WorkoutExercise[] };
+  return { ...sessionBase(x, name), exercises: sessionExercises(x.exercises, name, false, ver) as WorkoutExercise[] };
 }
 
-function activeWorkout(v: unknown): ActiveWorkout | null {
+function activeWorkout(v: unknown, ver: number): ActiveWorkout | null {
   if (v === null) return null;
   const x = object(v, 'activeWorkout', [...SESSION_KEYS, 'startedAt']);
   return {
     ...sessionBase(x, 'activeWorkout'),
     startedAt: field(x.startedAt, 'activeWorkout.startedAt', isName),
-    exercises: sessionExercises(x.exercises, 'activeWorkout', true) as ActiveWorkout['exercises'],
+    exercises: sessionExercises(x.exercises, 'activeWorkout', true, ver) as ActiveWorkout['exercises'],
   };
 }
 
@@ -414,6 +424,7 @@ const TOP_KEYS_V1 = ['version', 'foods', 'recipes', 'quick', 'week', 'grocery', 
 const TOP_KEYS_V2 = [...TOP_KEYS_V1, 'log', 'exercises', 'routines', 'workouts', 'activeWorkout', 'body', 'goals'];
 const SETTINGS_KEYS_V1 = ['theme', 'listSource', 'subtractPantry', 'keepManualItems'];
 const SETTINGS_KEYS_V2 = [...SETTINGS_KEYS_V1, 'weightUnit', 'currency'];
+const SETTINGS_KEYS_V6 = [...SETTINGS_KEYS_V2, 'restSec'];
 
 /**
  * Parse supported data without coercion, omission or automatic repair.
@@ -428,7 +439,7 @@ export function parseAppData(input: unknown): AppData {
   if (isNum(input.version) && input.version > DATA_VERSION) {
     throw new NewerVersionError('This backup was made by a newer version of the app.');
   }
-  if (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4 && input.version !== DATA_VERSION) {
+  if (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4 && input.version !== 5 && input.version !== DATA_VERSION) {
     throw new ImportError('This backup has an unsupported or missing data version.');
   }
   const v = input.version;
@@ -439,7 +450,9 @@ export function parseAppData(input: unknown): AppData {
     const day = object(sourceWeek[d], `week.${d}`, SLOTS);
     for (const s of SLOTS) week[d][s] = selections(day[s], `week.${d}.${s}`);
   }
-  const s = object(input.settings, 'settings', v === 1 ? SETTINGS_KEYS_V1 : SETTINGS_KEYS_V2);
+  const s = object(input.settings, 'settings', v === 1 ? SETTINGS_KEYS_V1 : v < 6 ? SETTINGS_KEYS_V2 : SETTINGS_KEYS_V6);
+  // Earlier versions get the library exercises added after the original 26; deleted originals stay deleted.
+  const exercises = v === 1 ? DEFAULT_EXERCISES() : arr(input.exercises, 'exercises', (x, i) => exercise(x, i, v));
   return {
     version: DATA_VERSION,
     foods: arr(input.foods, 'foods', (x, i) => food(x, i, v)), recipes: arr(input.recipes, 'recipes', (x, i) => recipe(x, i, v)),
@@ -453,13 +466,14 @@ export function parseAppData(input: unknown): AppData {
       weightUnit: v === 1 ? DEFAULT_SETTINGS.weightUnit
         : field(s.weightUnit, 'settings.weightUnit', (x): x is Settings['weightUnit'] => x === 'kg' || x === 'lb'),
       currency: v === 1 ? DEFAULT_SETTINGS.currency : field(s.currency, 'settings.currency', isCurrency),
+      restSec: v < 6 ? DEFAULT_SETTINGS.restSec : field(s.restSec, 'settings.restSec', isNonNegative),
     },
     lastGeneratedAt: optional(input.lastGeneratedAt, 'lastGeneratedAt', isStr),
     log: v === 1 ? [] : arr(input.log, 'log', (x, i) => logEntry(x, i, v)),
-    exercises: v === 1 ? SEED_EXERCISES.map((x) => ({ ...x })) : arr(input.exercises, 'exercises', exercise),
-    routines: v === 1 ? [] : arr(input.routines, 'routines', routine),
-    workouts: v === 1 ? [] : arr(input.workouts, 'workouts', workout),
-    activeWorkout: v === 1 ? null : activeWorkout(input.activeWorkout),
+    exercises: v > 1 && v < 6 ? [...exercises, ...missingLibraryExercises(exercises)] : exercises,
+    routines: v === 1 ? [] : arr(input.routines, 'routines', (x, i) => routine(x, i, v)),
+    workouts: v === 1 ? [] : arr(input.workouts, 'workouts', (x, i) => workout(x, i, v)),
+    activeWorkout: v === 1 ? null : activeWorkout(input.activeWorkout, v),
     body: v === 1 ? [] : arr(input.body, 'body', bodyEntry),
     goals: v === 1 ? { ...DEFAULT_GOALS } : goals(input.goals),
     ...(input.removedStarters !== undefined ? { removedStarters: arr(input.removedStarters, 'removedStarters', (x, i) => field(x, `removedStarters[${i}]`, isName)) } : {}),

@@ -1,4 +1,4 @@
-import type { BodyEntry, Workout, WorkoutExercise } from '../types';
+import type { BodyEntry, Measure, Muscle, Workout, WorkoutExercise, WorkoutSet } from '../types';
 import { uid } from './id';
 import { shiftDate } from './nutrition';
 
@@ -49,7 +49,7 @@ export interface ExerciseSession {
   workoutId: string;
   date: string;
   workoutName: string;
-  sets: { reps: number; weight: number }[];
+  sets: WorkoutSet[];
   /** Heaviest weight lifted (kg) and the most reps done at it. */
   topWeight: number;
   topReps: number;
@@ -61,7 +61,7 @@ export interface ExerciseSession {
 export function exerciseHistory(workouts: Workout[], key: string): ExerciseSession[] {
   const out: ExerciseSession[] = [];
   for (const w of workouts) {
-    const sets = w.exercises.filter((e) => exerciseKey(e) === key).flatMap((e) => e.sets.map(({ reps, weight }) => ({ reps, weight })));
+    const sets = w.exercises.filter((e) => exerciseKey(e) === key).flatMap((e) => e.sets.map(({ notes: _n, ...s }) => s));
     if (!sets.length) continue;
     const topWeight = Math.max(...sets.map((s) => s.weight));
     out.push({
@@ -81,4 +81,70 @@ export function personalBest(history: ExerciseSession[]): ExerciseSession | null
     if (!best || s.topWeight > best.topWeight || (s.topWeight === best.topWeight && s.topReps > best.topReps)) best = s;
   }
   return best;
+}
+
+export interface ExerciseRecord { label: string; value: number; date: string; text: string }
+
+/**
+ * Personal records for one exercise, by how it is measured. Values are in stored units (kg, s, km);
+ * `format` turns them into display text.
+ */
+export function personalRecords(history: ExerciseSession[], measure: Measure, format: { weight: (kg: number) => string; time: (s: number) => string; distance: (km: number) => string }): ExerciseRecord[] {
+  const best = (label: string, pick: (s: WorkoutSet) => number, text: (v: number, s: WorkoutSet) => string): ExerciseRecord | null => {
+    let r: ExerciseRecord | null = null;
+    for (const h of history) for (const s of h.sets) {
+      const v = pick(s);
+      if (v > 0 && (!r || v > r.value)) r = { label, value: v, date: h.date, text: text(v, s) };
+    }
+    return r;
+  };
+  const sessionBest = (label: string, pick: (h: ExerciseSession) => number, text: (v: number) => string): ExerciseRecord | null => {
+    let r: ExerciseRecord | null = null;
+    for (const h of history) { const v = pick(h); if (v > 0 && (!r || v > r.value)) r = { label, value: v, date: h.date, text: text(v) }; }
+    return r;
+  };
+  const list = measure === 'cardio'
+    ? [best('Longest distance', (s) => s.distance ?? 0, (v) => format.distance(v)), best('Longest session', (s) => s.seconds ?? 0, (v) => format.time(v))]
+    : measure === 'time'
+      ? [best('Longest hold', (s) => s.seconds ?? 0, (v, s) => `${format.time(v)}${s.weight ? ` with ${format.weight(s.weight)}` : ''}`), best('Heaviest', (s) => s.weight, (v) => format.weight(v))]
+      : measure === 'bodyweight'
+        ? [best('Most reps in a set', (s) => s.reps, (v) => `${v} reps`), best('Most added weight', (s) => s.weight, (v, s) => `${format.weight(v)} × ${s.reps}`), sessionBest('Most reps in a session', (h) => h.totalReps, (v) => `${v} reps`)]
+        : [(() => { const b = personalBest(history); return b && b.topWeight > 0 ? { label: 'Heaviest set', value: b.topWeight, date: b.date, text: `${format.weight(b.topWeight)} × ${b.topReps}` } : null; })(),
+          best('Most reps in a set', (s) => s.reps, (v, s) => `${v} × ${format.weight(s.weight)}`),
+          sessionBest('Best session volume', (h) => h.volume, (v) => format.weight(v))];
+  return list.filter((r): r is ExerciseRecord => !!r);
+}
+
+/** Monday of the week containing an ISO date. */
+export function weekStart(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  return shiftDate(date, -((d.getUTCDay() + 6) % 7));
+}
+
+/** Completed workouts per week for the last `weeks` weeks, oldest first (the current week last). */
+export function weeklyWorkouts(workouts: Workout[], today: string, weeks = 8): { week: string; count: number }[] {
+  const current = weekStart(today);
+  const out = Array.from({ length: weeks }, (_, i) => ({ week: shiftDate(current, -7 * (weeks - 1 - i)), count: 0 }));
+  for (const w of workouts) { const slot = out.find((o) => o.week === weekStart(w.date)); if (slot) slot.count++; }
+  return out;
+}
+
+export interface MuscleFrequency { muscle: Muscle; sessions: number; sets: number; last: string }
+
+/** For each muscle group trained in the last `days` days (today included): sessions, sets and the last date. */
+export function muscleFrequency(workouts: Workout[], muscleOf: (e: WorkoutExercise) => Muscle | undefined, today: string, days = 30): MuscleFrequency[] {
+  const from = shiftDate(today, -(days - 1));
+  const map = new Map<Muscle, MuscleFrequency & { dates: Set<string> }>();
+  for (const w of workouts) {
+    if (w.date < from || w.date > today) continue;
+    for (const e of w.exercises) {
+      const m = muscleOf(e); if (!m) continue;
+      const r = map.get(m) ?? { muscle: m, sessions: 0, sets: 0, last: w.date, dates: new Set<string>() };
+      r.sets += e.sets.length;
+      r.dates.add(w.id);
+      if (w.date > r.last) r.last = w.date;
+      map.set(m, r);
+    }
+  }
+  return [...map.values()].map(({ dates, ...r }) => ({ ...r, sessions: dates.size })).sort((a, b) => b.sets - a.sets || a.muscle.localeCompare(b.muscle));
 }
