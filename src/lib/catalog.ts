@@ -1,5 +1,6 @@
 import raw from '../data/usda-catalog';
 import type { Category, Extras, Food, FoodSource, LogEntry, Unit, UnitWeight } from '../types';
+import { chainOf, findAdoptedRestaurant, RESTAURANT_ITEMS, restaurantName, restaurantSearchText, type RestaurantItem } from './restaurants';
 
 // ---------------------------------------------------------------------------
 // Bundled USDA catalog. It is read-only reference data and never stored as a
@@ -81,7 +82,7 @@ export function adoptCatalogFood(foods: Food[], fdcId: number): { foods: Food[];
   return { foods: [...foods, food], food };
 }
 
-export type SearchHit = { kind: 'mine'; food: Food } | { kind: 'catalog'; item: CatalogFood };
+export type SearchHit = { kind: 'mine'; food: Food } | { kind: 'catalog'; item: CatalogFood } | { kind: 'restaurant'; item: RestaurantItem };
 
 const words = (s: string) => s.toLowerCase().split(/[^a-z0-9%]+/).filter(Boolean);
 function score(name: string, extra: string, terms: string[]): number {
@@ -95,6 +96,7 @@ function score(name: string, extra: string, terms: string[]): number {
 
 /** A food linked to a catalog record also matches that record's names, so every catalog food stays findable. */
 function linkedText(f: Food): string {
+  if (f.restaurant) return chainOf(f.restaurant.chain)?.name ?? '';
   const c = f.source && CATALOG_BY_ID().get(f.source.fdcId);
   return c ? `${catalogName(c)} ${c.usda}` : '';
 }
@@ -118,6 +120,12 @@ export function searchFoods(query: string, foods: Food[], limit = 12): SearchHit
     if (adopted.has(c.fdcId)) continue;
     const s = score(catalogName(c), c.usda, terms);
     if (s >= 0) hits.push({ hit: { kind: 'catalog', item: c }, s, name: catalogName(c) });
+  }
+  // Restaurant menu items, searchable by item and restaurant name; ones already added appear as the user's food.
+  for (const r of RESTAURANT_ITEMS) {
+    const name = restaurantName(r);
+    const s = score(name, restaurantSearchText(r), terms);
+    if (s >= 0 && !findAdoptedRestaurant(foods, r.id)) hits.push({ hit: { kind: 'restaurant', item: r }, s, name });
   }
   return hits.sort((a, b) => b.s - a.s || a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, limit).map((h) => h.hit);
 }

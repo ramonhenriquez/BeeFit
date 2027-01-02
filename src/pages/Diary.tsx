@@ -4,7 +4,8 @@ import { useStore } from '../store';
 import type { Food, Goals, LogEntry, LoggedNutrition, Macros, Slot, Unit } from '../types';
 import { DIARY_EXTRAS, EXTRA_LABELS, EXTRA_UNITS, NUTRIENTS, NUTRIENT_LABELS, NUTRIENT_UNITS, SLOTS, SLOT_LABELS } from '../types';
 import { dayTotals, extraTotals, foodNutrition, formatNutrient, isoDate, logFood, logRecipe, resizeEntry, shiftDate } from '../lib/nutrition';
-import { catalogName, lastServing, recentFoodIds, searchFoods, SOURCE_LABEL } from '../lib/catalog';
+import { catalogName, lastServing, recentFoodIds, searchFoods, SOURCE_LABEL, type SearchHit } from '../lib/catalog';
+import { chainOf, restaurantFoodId, restaurantName, restaurantSourceLine } from '../lib/restaurants';
 import { formatQuantity } from '../lib/units';
 import { Button, Chips, EmptyState, Field, FoodSelect, IconButton, Modal, NoResults, NumberInput, SearchInput, UnitSelect } from '../components/ui';
 
@@ -16,7 +17,7 @@ export function nutritionLine(n: LoggedNutrition): string {
 }
 
 function AddEntry({ date, slot: slot0, onClose }: { date: string; slot: Slot; onClose: () => void }) {
-  const { data, update, foodById, recipeById, toast, adoptFood } = useStore();
+  const { data, update, foodById, recipeById, toast, adoptFood, adoptRestaurant } = useStore();
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<'food' | 'recipe'>('food');
   const [slot, setSlot] = useState<Slot>(slot0);
@@ -41,6 +42,12 @@ function AddEntry({ date, slot: slot0, onClose }: { date: string; slot: Slot; on
   const recent = recentFoodIds(data.log).map((id) => foodById.get(id)).filter((f): f is Food => !!f);
   const toggleFavorite = (f: Food) => update((d) => ({ ...d, foods: d.foods.map((x) => (x.id === f.id ? { ...x, favorite: !x.favorite || undefined } : x)) }));
   const preview = selected && qty > 0 ? foodNutrition(selected, qty, unit) : null;
+  const hitInfo = (h: SearchHit) => h.kind === 'mine'
+    ? { id: h.food.id, name: h.food.name, tag: h.food.restaurant ? chainOf(h.food.restaurant.chain)?.name ?? 'Restaurant' : h.food.source ? 'USDA' : h.food.custom ? 'Yours' : 'Built-in', pick: () => h.food }
+    : h.kind === 'catalog'
+      ? { id: `usda-${h.item.fdcId}`, name: catalogName(h.item), tag: 'USDA', pick: () => adoptFood(h.item.fdcId) }
+      : { id: restaurantFoodId(h.item.id), name: restaurantName(h.item), tag: chainOf(h.item.chain)?.name ?? 'Restaurant', pick: () => adoptRestaurant(h.item.id) };
+  const servingBased = selected?.nutrition?.unit === 'serving';
   const quickRow = (label: string, foods: Food[]) => foods.length > 0 && (
     <div className="pick-row">
       <span className="muted small">{label}</span>
@@ -81,19 +88,18 @@ function AddEntry({ date, slot: slot0, onClose }: { date: string; slot: Slot; on
         </Field>
         {kind === 'food' ? (
           <>
-            <SearchInput value={q} onChange={setQ} placeholder="Search foods and USDA catalog" />
+            <SearchInput value={q} onChange={setQ} placeholder="Search foods, restaurants and USDA" />
             {q.trim() ? (
               hits.length ? (
                 <ul className="pick-list" aria-label="Search results">
                   {hits.map((h) => {
-                    const id = h.kind === 'mine' ? h.food.id : `usda-${h.item.fdcId}`;
-                    const name = h.kind === 'mine' ? h.food.name : catalogName(h.item);
+                    const { id, name, tag, pick } = hitInfo(h);
                     return (
                       <li key={id}>
                         <button type="button" className={`pick-item ${id === foodId ? 'is-active' : ''}`}
-                          onClick={() => { const f = h.kind === 'mine' ? h.food : adoptFood(h.item.fdcId); pickFood(f.id, f); setQ(''); }}>
+                          onClick={() => { const f = pick(); pickFood(f.id, f); setQ(''); }}>
                           <span>{h.kind === 'mine' && h.food.favorite ? '★ ' : ''}{name}</span>
-                          <span className="tag">{h.kind === 'catalog' || h.food.source ? 'USDA' : h.food.custom ? 'Yours' : 'Built-in'}</span>
+                          <span className="tag">{tag}</span>
                         </button>
                       </li>
                     );
@@ -101,20 +107,23 @@ function AddEntry({ date, slot: slot0, onClose }: { date: string; slot: Slot; on
                 </ul>
               ) : <NoResults query={q} what="foods" onClear={() => setQ('')}>You can add your own on the Foods page.</NoResults>
             ) : <>{quickRow('Favorites', favorites)}{quickRow('Recent', recent)}</>}
-            <Field label="Food"><FoodSelect foods={data.foods} value={foodId} onChange={pickFood} /></Field>
+            <Field label="Food"><FoodSelect foods={data.foods} value={foodId} onChange={pickFood} restaurants /></Field>
             {selected && (
               <div className="food-detail">
                 <span className="muted small">
-                  {selected.source ? `${SOURCE_LABEL[selected.source.dataset]} ${selected.source.version} · FDC ${selected.source.fdcId}` : selected.custom ? 'Your food' : 'Built-in food'}
+                  {selected.source ? `${SOURCE_LABEL[selected.source.dataset]} ${selected.source.version} · FDC ${selected.source.fdcId}` : restaurantSourceLine(selected) ?? (selected.custom ? 'Your food' : 'Built-in food')}
                 </span>
                 <IconButton label={selected.favorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={!!selected.favorite} onClick={() => toggleFavorite(selected)}>
                   <Star size={16} fill={selected.favorite ? 'currentColor' : 'none'} />
                 </IconButton>
               </div>
             )}
-            {(selected?.portions || last) && (
+            {(selected?.portions || last || servingBased) && (
               <div className="chips" role="group" aria-label="Serving sizes">
                 {last && <button type="button" className="chip" onClick={() => { setQty(last.quantity); setUnit(last.unit); }}>Last time · {formatQuantity(last.quantity, last.unit)}</button>}
+                {servingBased && [0.5, 1, 2].map((n) => (
+                  <button key={n} type="button" className="chip" onClick={() => { setQty(n); setUnit('serving'); }}>{n === 0.5 ? '½' : n} serving{n > 1 ? 's' : ''}</button>
+                ))}
                 {selected?.portions?.map((p) => (
                   <button key={p.label} type="button" className="chip" onClick={() => { setQty(p.grams); setUnit('g'); }}>{p.label} · {p.grams} g</button>
                 ))}

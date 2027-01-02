@@ -20,7 +20,7 @@ test('USDA catalog: search, serving size, favorites, recents, foods page and rec
   await page.goto('/#/diary');
   await page.getByRole('button', { name: 'Add breakfast' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('searchbox', { name: 'Search foods and USDA catalog' }).fill('butter salted');
+  await dialog.getByRole('searchbox', { name: 'Search foods, restaurants and USDA' }).fill('butter salted');
   await dialog.getByRole('list', { name: 'Search results' }).getByRole('button', { name: /^Butter, salted/ }).click();
   await expect(dialog.getByText('USDA SR Legacy 2018-04 · FDC 173410')).toBeVisible();
   await dialog.getByRole('group', { name: 'Serving sizes' }).getByRole('button', { name: /^1 stick · 113 g$/ }).click();
@@ -29,7 +29,7 @@ test('USDA catalog: search, serving size, favorites, recents, foods page and rec
   await dialog.getByRole('button', { name: 'Add to diary' }).click();
   await expect.poll(async () => (await data(page)).log.length).toBe(1);
   let saved = await data(page);
-  expect(saved.version).toBe(4);
+  expect(saved.version).toBe(5);
   expect(saved.log[0]).toMatchObject({ foodId: 'usda-173410', quantity: 113, unit: 'g', nutrition: { kcal: 810.2, fat: 91.6, extra: { sodium: 726.6 } } });
   expect(saved.foods.filter((f) => f.id === 'usda-173410')).toEqual([expect.objectContaining({ favorite: true, source: { dataset: 'sr_legacy', fdcId: 173410, version: '2018-04' } })]);
   await expect(page.getByTestId('extra-totals')).toContainText('Sodium 726.6 mg');

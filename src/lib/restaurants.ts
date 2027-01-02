@@ -1,0 +1,79 @@
+import raw from '../data/restaurants';
+import type { Food } from '../types';
+
+// ---------------------------------------------------------------------------
+// Bundled restaurant library: official US nutrition per menu item, read-only and
+// offline. Like the USDA catalog, an item becomes one of the user's foods (id
+// `rest-<item id>`) the first time it is used, so favorites, recents, remembered
+// servings and backups work unchanged. Restaurant foods are for the diary only:
+// they never appear as recipe ingredients, pantry items or grocery lines.
+// ---------------------------------------------------------------------------
+
+export interface RestaurantChain { id: string; name: string; url: string; retrieved: string; basis: string }
+export interface RestaurantItem {
+  id: string;
+  chain: string;
+  /** Menu name as published, including size or variant (e.g. "Medium Chick-fil-A Lemonade"). */
+  name: string;
+  group: string;
+  /** Serving as published (e.g. "183 g"). */
+  serving: string;
+  grams?: number;
+  /** Per one serving. A core value of null, or a missing extra, was not published as a number. */
+  n: { kcal: number; protein: number | null; carbs: number | null; fat: number | null; fiber?: number; sugar?: number; sodium?: number; satFat?: number; cholesterol?: number };
+}
+
+const data = raw as { chains: RestaurantChain[]; items: RestaurantItem[] };
+export const RESTAURANT_CHAINS: readonly RestaurantChain[] = data.chains;
+export const RESTAURANT_ITEMS: readonly RestaurantItem[] = data.items;
+const CHAIN_BY_ID = new Map(data.chains.map((c) => [c.id, c]));
+const ITEM_BY_ID = new Map(data.items.map((i) => [i.id, i]));
+
+export const chainOf = (id: string) => CHAIN_BY_ID.get(id);
+export const restaurantItem = (id: string) => ITEM_BY_ID.get(id);
+export const restaurantFoodId = (itemId: string) => `rest-${itemId}`;
+
+/** Display name: the menu name, with the chain added when the name doesn't already say it. */
+export function restaurantName(item: RestaurantItem): string {
+  const chain = CHAIN_BY_ID.get(item.chain)?.name ?? item.chain;
+  return item.name.toLowerCase().includes(chain.toLowerCase()) ? item.name : `${item.name} (${chain})`;
+}
+
+/** Text searched for an item: its name, chain and menu group. */
+export const restaurantSearchText = (item: RestaurantItem) => `${CHAIN_BY_ID.get(item.chain)?.name ?? ''} ${item.group}`;
+
+export function restaurantToFood(item: RestaurantItem): Food {
+  const { kcal, protein, carbs, fat, ...extra } = item.n;
+  const chain = CHAIN_BY_ID.get(item.chain)!;
+  return {
+    id: restaurantFoodId(item.id), name: restaurantName(item), category: 'restaurant', defaultQuantity: 1, defaultUnit: 'serving',
+    notes: `1 serving = ${item.serving}.`,
+    nutrition: { per: 1, unit: 'serving', kcal, protein, carbs, fat, ...(Object.keys(extra).length ? { extra } : {}) },
+    restaurant: { chain: chain.id, item: item.id, retrieved: chain.retrieved },
+  };
+}
+
+/** The user's copy of a menu item, if any (an edited copy keeps the stable id). */
+export const findAdoptedRestaurant = (foods: Food[], itemId: string) =>
+  foods.find((f) => f.id === restaurantFoodId(itemId) || f.restaurant?.item === itemId);
+
+/** Foods with the menu item present exactly once. An existing copy is never replaced. */
+export function adoptRestaurantFood(foods: Food[], itemId: string): { foods: Food[]; food: Food } {
+  const existing = findAdoptedRestaurant(foods, itemId);
+  if (existing) return { foods, food: existing };
+  const item = ITEM_BY_ID.get(itemId);
+  if (!item) throw new Error(`Unknown restaurant item ${itemId}`);
+  const food = restaurantToFood(item);
+  return { foods: [...foods, food], food };
+}
+
+/** Restaurant foods are eaten out: they never become recipe ingredients, pantry items or grocery lines. */
+export const isRestaurantFood = (f: Food) => f.category === 'restaurant' || !!f.restaurant;
+
+/** Where a restaurant food's values come from, for one-line display. */
+export function restaurantSourceLine(f: Food): string | null {
+  const item = f.restaurant && ITEM_BY_ID.get(f.restaurant.item);
+  const chain = f.restaurant && CHAIN_BY_ID.get(f.restaurant.chain);
+  if (!item || !chain) return null;
+  return `${chain.name} US nutrition, retrieved ${f.restaurant!.retrieved} · 1 serving = ${item.serving}`;
+}

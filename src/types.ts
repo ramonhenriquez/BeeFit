@@ -14,6 +14,7 @@ export const CATEGORIES = [
   'pantry',
   'frozen',
   'snacks',
+  'restaurant',
   'other',
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
@@ -28,20 +29,21 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   pantry: 'Oils, spices & condiments',
   frozen: 'Frozen',
   snacks: 'Snacks & misc',
+  restaurant: 'Restaurants',
   other: 'Other',
 };
 
 export const UNITS = [
   'g', 'kg', 'oz', 'lb',
   'ml', 'l', 'tsp', 'tbsp', 'cup', 'fl_oz',
-  'piece', 'slice', 'clove', 'can', 'pack', 'pinch',
+  'piece', 'slice', 'clove', 'can', 'pack', 'pinch', 'serving',
 ] as const;
 export type Unit = (typeof UNITS)[number];
 
 export const UNIT_LABELS: Record<Unit, string> = {
   g: 'g', kg: 'kg', oz: 'oz', lb: 'lb',
   ml: 'ml', l: 'L', tsp: 'tsp', tbsp: 'tbsp', cup: 'cup', fl_oz: 'fl oz',
-  piece: 'pc', slice: 'slice', clove: 'clove', can: 'can', pack: 'pack', pinch: 'pinch',
+  piece: 'pc', slice: 'slice', clove: 'clove', can: 'can', pack: 'pack', pinch: 'pinch', serving: 'serving',
 };
 
 export interface Food {
@@ -69,7 +71,12 @@ export interface Food {
    * Units without an entry have no conversion: their nutrition stays unknown.
    */
   unitWeights?: UnitWeight[];
+  /** Set when the food was copied from the bundled restaurant library and its values are unedited. */
+  restaurant?: RestaurantRef;
 }
+
+/** A menu item from the bundled restaurant library: `item` is its id there, `retrieved` the date its values were published/read. */
+export interface RestaurantRef { chain: string; item: string; retrieved: string }
 
 export interface FoodSource { dataset: 'foundation' | 'sr_legacy'; fdcId: number; version: string }
 export interface Portion { label: string; grams: number }
@@ -275,4 +282,4 @@ export interface AppData {
   removedStarters?: string[];
 }
 
-export const DATA_VERSION = 4;
+export const DATA_VERSION = 5;

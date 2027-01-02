@@ -183,6 +183,7 @@ const FOOD_KEYS_V1 = ['id', 'name', 'category', 'defaultQuantity', 'defaultUnit'
 const FOOD_KEYS_V2 = [...FOOD_KEYS_V1, 'nutrition', 'price'];
 const FOOD_KEYS_V3 = [...FOOD_KEYS_V2, 'source', 'favorite', 'portions'];
 const FOOD_KEYS_V4 = [...FOOD_KEYS_V3, 'unitWeights'];
+const FOOD_KEYS_V5 = [...FOOD_KEYS_V4, 'restaurant'];
 
 function unitWeights(v: unknown, name: string): UnitWeight[] {
   const out = arr(v, name, (w, i) => {
@@ -195,7 +196,7 @@ function unitWeights(v: unknown, name: string): UnitWeight[] {
 
 function food(v: unknown, i: number, version: number): Food {
   const name = `foods[${i}]`;
-  const x = object(v, name, version === 1 ? FOOD_KEYS_V1 : version === 2 ? FOOD_KEYS_V2 : version === 3 ? FOOD_KEYS_V3 : FOOD_KEYS_V4);
+  const x = object(v, name, version === 1 ? FOOD_KEYS_V1 : version === 2 ? FOOD_KEYS_V2 : version === 3 ? FOOD_KEYS_V3 : version === 4 ? FOOD_KEYS_V4 : FOOD_KEYS_V5);
   const out: Food = {
     id: field(x.id, `${name}.id`, isName), name: field(x.name, `${name}.name`, isName),
     category: field(x.category, `${name}.category`, isCat),
@@ -210,6 +211,14 @@ function food(v: unknown, i: number, version: number): Food {
   if (x.favorite !== undefined) out.favorite = field(x.favorite, `${name}.favorite`, isBool);
   if (x.portions !== undefined) out.portions = portions(x.portions, `${name}.portions`);
   if (x.unitWeights !== undefined) out.unitWeights = unitWeights(x.unitWeights, `${name}.unitWeights`);
+  if (x.restaurant !== undefined) {
+    const r = object(x.restaurant, `${name}.restaurant`, ['chain', 'item', 'retrieved']);
+    out.restaurant = { chain: field(r.chain, `${name}.restaurant.chain`, isName), item: field(r.item, `${name}.restaurant.item`, isName), retrieved: field(r.retrieved, `${name}.restaurant.retrieved`, isName) };
+  }
+  // Restaurant foods, their category and the serving unit arrived in v5.
+  if (version < 5 && (out.category === 'restaurant' || out.defaultUnit === 'serving' || out.nutrition?.unit === 'serving')) {
+    throw new ImportError(`"${name}" uses a restaurant category or serving unit, which this data version does not support.`);
+  }
   return out;
 }
 
@@ -419,7 +428,7 @@ export function parseAppData(input: unknown): AppData {
   if (isNum(input.version) && input.version > DATA_VERSION) {
     throw new NewerVersionError('This backup was made by a newer version of the app.');
   }
-  if (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== DATA_VERSION) {
+  if (input.version !== 1 && input.version !== 2 && input.version !== 3 && input.version !== 4 && input.version !== DATA_VERSION) {
     throw new ImportError('This backup has an unsupported or missing data version.');
   }
   const v = input.version;

@@ -7,6 +7,7 @@ import type { Category, Food, Unit } from '../types';
 import { CATEGORIES, CATEGORY_LABELS, UNITS, UNIT_LABELS } from '../types';
 import { useStore } from '../store';
 import { CATALOG, catalogId, catalogName } from '../lib/catalog';
+import { isRestaurantFood } from '../lib/restaurants';
 
 const CATALOG_PREFIX = 'usda-';
 
@@ -162,10 +163,13 @@ export function CategorySelect({ value, onChange, ...rest }: { value: Category; 
  * Pick one of the user's foods, or a USDA catalog food (added to the user's foods on selection).
  * onChange receives the chosen Food directly, because a just-added food is not in props yet.
  */
-export function FoodSelect({ foods, value, onChange, ...rest }: {
+export function FoodSelect({ foods: all, value, onChange, restaurants, ...rest }: {
   foods: Food[]; value: string; onChange: (id: string, food: Food | undefined) => void; 'aria-label'?: string; className?: string;
+  /** Include restaurant foods (diary only). Recipes, pantry and groceries never use them. */
+  restaurants?: boolean;
 }) {
   const { adoptFood } = useStore();
+  const foods = restaurants ? all : all.filter((f) => !isRestaurantFood(f));
   const adopted = new Set(foods.map((f) => f.source?.fdcId));
   const catalog = CATALOG.filter((c) => !adopted.has(c.fdcId) && !foods.some((f) => f.id === catalogId(c.fdcId)));
   const pick = (id: string) => {

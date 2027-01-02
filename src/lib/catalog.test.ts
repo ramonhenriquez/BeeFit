@@ -70,7 +70,7 @@ describe('search and recents', () => {
   it('finds every catalog food by its name, whether or not it is linked to a starter food', () => {
     const foods = createDefaultData().foods;
     for (const c of CATALOG) {
-      const found = searchFoods(c.name, foods).some((h) => (h.kind === 'catalog' ? h.item.fdcId : h.food.source?.fdcId) === c.fdcId);
+      const found = searchFoods(c.name, foods).some((h) => (h.kind === 'catalog' ? h.item.fdcId : h.kind === 'mine' ? h.food.source?.fdcId : null) === c.fdcId);
       expect(found, c.name).toBe(true);
     }
     const breast = foods.find((f) => f.id === 'chicken-breast')!;
@@ -83,7 +83,7 @@ describe('search and recents', () => {
     expect(hits[0]).toMatchObject({ kind: 'catalog' });
     const { foods } = adoptCatalogFood([], 2646170);
     const again = searchFoods('chicken breast', foods);
-    expect(again.filter((h) => (h.kind === 'mine' ? h.food.id : catalogId(h.item.fdcId)) === 'usda-2646170')).toHaveLength(1);
+    expect(again.filter((h) => (h.kind === 'mine' ? h.food.id : h.kind === 'catalog' ? catalogId(h.item.fdcId) : h.item.id) === 'usda-2646170')).toHaveLength(1);
     expect(again[0]).toMatchObject({ kind: 'mine' });
   });
 

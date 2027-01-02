@@ -61,7 +61,7 @@ test('existing users: review starter nutrition and add library recipes without l
   await dialog.getByRole('button', { name: 'Apply to 76 foods' }).click();
   await expect.poll(async () => (await data(page)).foods.find((f) => f.id === 'eggs')?.source?.fdcId).toBe(748967);
   let saved = await data(page);
-  expect(saved.version).toBe(4);
+  expect(saved.version).toBe(5);
   expect(saved.foods).toHaveLength(84);
   expect(saved.foods.find((f) => f.id === 'white-fish')?.nutrition).toBeUndefined(); // unresolved: left for review
   expect(saved.foods.find((f) => f.id === 'milk')).toMatchObject({ name: 'Milk', defaultUnit: 'ml', notes: expect.stringContaining('2% reduced-fat milk') });
