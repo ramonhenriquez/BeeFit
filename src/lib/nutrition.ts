@@ -1,5 +1,5 @@
-import type { Extras, Food, LogEntry, LoggedNutrition, Macros, NutrientKey, Recipe, Slot, Unit, UnitWeight } from '../types';
-import { DIARY_EXTRAS, NUTRIENTS } from '../types';
+import type { Extras, Food, LogEntry, LoggedNutrition, Macros, MaybeMacros, NutrientKey, Recipe, Slot, Unit, UnitWeight } from '../types';
+import { DIARY_EXTRAS, NUTRIENTS, UNITS } from '../types';
 import { areCompatible, convert } from './units';
 import { uid } from './id';
 import { catalogUnitWeights } from './catalog';
@@ -89,6 +89,62 @@ export function logRecipe(recipe: Recipe, servings: number, foodById: Map<string
 export function resizeEntry(e: LogEntry, amount: number): LogEntry {
   if (e.kind === 'food') return { ...e, quantity: amount, nutrition: scaleNutrition(e.nutrition, amount / e.quantity) };
   return { ...e, servings: amount, nutrition: scaleNutrition(e.nutrition, amount / e.servings) };
+}
+
+/** Units an amount of this food can be logged in with its nutrition calculated (all compatible units when it has none). */
+export function supportedUnits(food: Food): Unit[] {
+  const n = food.nutrition;
+  return n ? UNITS.filter((u) => amountIn(food, 1, u, n.unit) !== null) : UNITS.filter((u) => areCompatible(u, food.defaultUnit));
+}
+
+/** The amount offered when a food is picked: one serving for per-serving foods, else the last amount, else its usual amount. */
+export function defaultServing(food: Food, last: { quantity: number; unit: Unit } | null): { quantity: number; unit: Unit } {
+  const units = supportedUnits(food);
+  if (food.nutrition?.unit === 'serving') return { quantity: 1, unit: 'serving' };
+  if (last && units.includes(last.unit)) return last;
+  if (units.includes(food.defaultUnit)) return { quantity: food.defaultQuantity, unit: food.defaultUnit };
+  return food.nutrition ? { quantity: food.nutrition.per, unit: food.nutrition.unit } : { quantity: food.defaultQuantity, unit: food.defaultUnit };
+}
+
+/** Food ids of foods logged once without being saved to the user's foods. */
+export const ONE_OFF_PREFIX = 'once-';
+export const isOneOff = (foodId: string) => foodId.startsWith(ONE_OFF_PREFIX);
+
+export type DiaryExtras = Partial<Record<(typeof DIARY_EXTRAS)[number], number>>;
+export interface CustomFoodInput { name: string; serving: string; values: MaybeMacros; extra: DiaryExtras }
+
+/** A food described per serving; unknown values stay null. Saved with `f-` ids, logged once with `once-` ids. */
+export function customFood(input: CustomFoodInput, save: boolean): Food {
+  const name = input.serving.trim() ? `${input.name.trim()} (${input.serving.trim()})` : input.name.trim();
+  const extra = Object.keys(input.extra).length ? { ...input.extra } : undefined;
+  return {
+    id: `${save ? 'f-' : ONE_OFF_PREFIX}${uid()}`, name, category: 'other', defaultQuantity: 1, defaultUnit: 'serving', custom: true,
+    nutrition: { per: 1, unit: 'serving', ...input.values, ...(extra ? { extra } : {}) },
+  };
+}
+
+/** Amount that nutrition is shown "per" when editing an entry: 100 g / 100 ml, else 1 unit. */
+export const perBase = (unit: Unit): number => (areCompatible(unit, 'g') || areCompatible(unit, 'ml') ? 100 : 1);
+
+/** An entry's own snapshot expressed per `perBase` of its unit (unknowns stay unknown). */
+export function entryPer(e: LogEntry & { kind: 'food' }): { values: MaybeMacros; extra: DiaryExtras } {
+  const f = perBase(e.unit) / e.quantity;
+  const values = {} as MaybeMacros;
+  for (const k of NUTRIENTS) values[k] = e.nutrition[k] === null ? null : round(e.nutrition[k]! * f);
+  const extra: DiaryExtras = {};
+  for (const k of DIARY_EXTRAS) if (e.nutrition.extra?.[k] !== undefined) extra[k] = round(e.nutrition.extra[k]! * f);
+  return { values, extra };
+}
+
+/** Replace one entry's nutrition from per-base values and a new amount. Other entries and foods are untouched. */
+export function withEntryNutrition(e: LogEntry & { kind: 'food' }, quantity: number, per: { values: MaybeMacros; extra: DiaryExtras }): LogEntry {
+  const f = quantity / perBase(e.unit);
+  const nutrition: LoggedNutrition = { ...UNKNOWN };
+  for (const k of NUTRIENTS) nutrition[k] = per.values[k] === null ? null : round(per.values[k]! * f);
+  const extra: Extras = {};
+  for (const k of DIARY_EXTRAS) if (per.extra[k] !== undefined) extra[k] = round(per.extra[k]! * f);
+  if (Object.keys(extra).length) nutrition.extra = extra;
+  return { ...e, quantity, nutrition };
 }
 
 export interface NutrientTotal {

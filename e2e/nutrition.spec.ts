@@ -24,17 +24,18 @@ test('food nutrition editing, diary logging, totals and preserved history', asyn
 
   await page.goto('/#/diary');
   await page.getByRole('button', { name: 'Add lunch' }).click();
-  await page.getByRole('dialog').getByRole('combobox', { name: 'Food', exact: true }).selectOption(food.id);
+  await page.getByRole('dialog').getByRole('searchbox').fill(food.name);
+  await page.getByRole('dialog').getByRole('list', { name: 'Search results' }).getByRole('button', { name: `${food.name} Built-in`, exact: true }).click();
   await page.getByRole('dialog').getByLabel('Amount eaten').fill('150');
   await page.getByRole('dialog').getByRole('combobox', { name: 'Unit', exact: true }).selectOption('g');
-  await page.getByRole('dialog').getByRole('button', { name: 'Add to diary' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to lunch' }).click();
   await expect.poll(async () => (await data(page)).log.length).toBe(1);
   const entry = (await data(page)).log[0];
   expect(entry.slot).toBe('lunch');
   expect(entry.nutrition).toEqual({ kcal: 300, protein: 0, carbs: null, fat: null, incomplete: false });
   const totals = page.getByRole('article', { name: 'Daily totals' });
   await expect(totals.locator('[data-nutrient="kcal"]')).toContainText('300 / 2200 kcal');
-  await expect(totals.locator('[data-nutrient="carbs"]')).toContainText('1 entry without data');
+  await expect(totals.locator('[data-nutrient="carbs"]')).toContainText('1 without data');
   await expect(totals.locator('[data-nutrient="protein"]')).not.toContainText('without data');
 
   // Planned meals are not consumed meals.

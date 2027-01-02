@@ -138,9 +138,16 @@ export function NoResults({ query, what, onClear, children }: { query: string; w
   );
 }
 
-export function UnitSelect({ value, onChange, allowNone, ...rest }: {
+export function UnitSelect({ value, onChange, allowNone, units, ...rest }: {
   value: Unit | null; onChange: (u: Unit | null) => void; allowNone?: boolean; 'aria-label'?: string; className?: string;
+  /** Only offer these units (no groups). */
+  units?: readonly Unit[];
 }) {
+  if (units) return (
+    <select value={value ?? ''} onChange={(e) => onChange((e.target.value || null) as Unit | null)} {...rest}>
+      {units.map((u) => <option key={u} value={u}>{UNIT_LABELS[u]}</option>)}
+    </select>
+  );
   return (
     <select value={value ?? ''} onChange={(e) => onChange((e.target.value || null) as Unit | null)} {...rest}>
       {allowNone && <option value="">—</option>}

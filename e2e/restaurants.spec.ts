@@ -59,16 +59,19 @@ test('restaurant foods: filter by restaurant, log fractional servings offline, a
   await dialog.getByRole('group', { name: 'Serving sizes' }).getByRole('button', { name: '½ serving' }).click();
   await expect(dialog.getByTestId('entry-preview')).toContainText(/28[12](\.5)? kcal/);
   await dialog.getByRole('button', { name: 'Add to favorites' }).click();
-  await dialog.getByRole('button', { name: 'Add to diary' }).click();
+  await dialog.getByRole('button', { name: 'Add to lunch' }).click();
+  await dialog.getByRole('button', { name: 'Done' }).click();
   await expect.poll(async () => (await data(page)).log.length).toBe(2);
   saved = await data(page);
   expect(saved.log[1]).toMatchObject({ foodId: 'rest-mcdonalds-170720', quantity: 0.5, unit: 'serving', nutrition: { kcal: 281.5, carbs: 22, extra: { sodium: 503.5 } } });
 
   // Next time: favorite, recent and the remembered serving are offered; no second copy is added.
   await page.getByRole('button', { name: 'Add dinner' }).click();
-  await dialog.getByRole('group', { name: 'Favorites' }).getByRole('button', { name: "Big Mac (McDonald's)" }).click();
-  await expect(dialog.getByRole('button', { name: 'Last time · 0.5 serving' })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Add to diary' }).click();
+  await dialog.getByRole('list', { name: 'Favorites' }).getByRole('button', { name: "Big Mac (McDonald's)" }).click();
+  await expect(dialog.getByLabel('Amount eaten', { exact: true })).toHaveValue('1');
+  await dialog.getByRole('button', { name: 'Last time · 0.5 serving' }).click();
+  await dialog.getByRole('button', { name: 'Add to dinner' }).click();
+  await dialog.getByRole('button', { name: 'Done' }).click();
   await expect.poll(async () => (await data(page)).log.length).toBe(3);
   saved = await data(page);
   expect(saved.log[2]).toMatchObject({ quantity: 0.5, unit: 'serving' });
@@ -76,10 +79,10 @@ test('restaurant foods: filter by restaurant, log fractional servings offline, a
 
   // The saved Chick-fil-A food still logs from favorites, with its source, saved values and last serving.
   await page.getByRole('button', { name: 'Add snack' }).click();
-  await dialog.getByRole('group', { name: 'Favorites' }).getByRole('button', { name: 'Chick-fil-A Chicken Sandwich' }).click();
+  await dialog.getByRole('list', { name: 'Favorites' }).getByRole('button', { name: 'Chick-fil-A Chicken Sandwich' }).click();
   await expect(dialog.getByText('Saved from Chick-fil-A published US nutrition, retrieved 2027-01-02 · 1 serving = 183 g')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Last time · 0.5 serving' })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Add to diary' }).click();
+  await dialog.getByRole('button', { name: 'Last time · 0.5 serving' }).click();
+  await dialog.getByRole('button', { name: 'Add to snacks' }).click();
   await expect.poll(async () => (await data(page)).log.length).toBe(4);
   saved = await data(page);
   expect(saved.log[3]).toMatchObject({ foodId: savedCfa.id, quantity: 0.5, nutrition: { kcal: 50 } });
@@ -133,7 +136,7 @@ test('restaurant import: a CSV adds validated foods that log, favorite and back 
   await expect(dialog.getByText('Imported Example Grill data, retrieved 2027-01-02 · 1 serving = 1 bowl (510 g)')).toBeVisible();
   await dialog.getByRole('group', { name: 'Serving sizes' }).getByRole('button', { name: '½ serving' }).click();
   await dialog.getByRole('button', { name: 'Add to favorites' }).click();
-  await dialog.getByRole('button', { name: 'Add to diary' }).click();
+  await dialog.getByRole('button', { name: 'Add to lunch' }).click();
   await expect.poll(async () => (await data(page)).log.length).toBe(1);
   const saved = await data(page);
   expect(saved.log[0]).toMatchObject({ quantity: 0.5, unit: 'serving', nutrition: { kcal: 325 } });

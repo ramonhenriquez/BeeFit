@@ -20,13 +20,14 @@ test('USDA catalog: search, serving size, favorites, recents, foods page and rec
   await page.goto('/#/diary');
   await page.getByRole('button', { name: 'Add breakfast' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('searchbox', { name: 'Search foods, restaurants and USDA' }).fill('butter salted');
+  await dialog.getByRole('searchbox', { name: 'Search foods and recipes' }).fill('butter salted');
   await dialog.getByRole('list', { name: 'Search results' }).getByRole('button', { name: /^Butter, salted/ }).click();
   await expect(dialog.getByText('USDA SR Legacy 2018-04 · FDC 173410')).toBeVisible();
   await dialog.getByRole('group', { name: 'Serving sizes' }).getByRole('button', { name: /^1 stick · 113 g$/ }).click();
   await expect(dialog.getByTestId('entry-preview')).toContainText('810 kcal');
   await dialog.getByRole('button', { name: 'Add to favorites' }).click();
-  await dialog.getByRole('button', { name: 'Add to diary' }).click();
+  await dialog.getByRole('button', { name: 'Add to breakfast' }).click();
+  await dialog.getByRole('button', { name: 'Done' }).click();
   await expect.poll(async () => (await data(page)).log.length).toBe(1);
   let saved = await data(page);
   expect(saved.version).toBe(6);
@@ -34,11 +35,11 @@ test('USDA catalog: search, serving size, favorites, recents, foods page and rec
   expect(saved.foods.filter((f) => f.id === 'usda-173410')).toEqual([expect.objectContaining({ favorite: true, source: { dataset: 'sr_legacy', fdcId: 173410, version: '2018-04' } })]);
   await expect(page.getByTestId('extra-totals')).toContainText('Sodium 726.6 mg');
 
-  // Favorites and recents are offered next time; picking again does not add a second copy.
+  // Favorites are offered next time, with the last serving; picking again does not add a second copy.
   await page.getByRole('button', { name: 'Add lunch' }).click();
-  await expect(dialog.getByRole('group', { name: 'Favorites' }).getByRole('button', { name: 'Butter, salted' })).toBeVisible();
-  await dialog.getByRole('group', { name: 'Recent' }).getByRole('button', { name: 'Butter, salted' }).click();
-  await dialog.getByRole('button', { name: 'Add to diary' }).click();
+  await dialog.getByRole('list', { name: 'Favorites' }).getByRole('button', { name: 'Butter, salted' }).click();
+  await expect(dialog.getByLabel('Amount eaten', { exact: true })).toHaveValue('113');
+  await dialog.getByRole('button', { name: 'Add to lunch' }).click();
   await expect.poll(async () => (await data(page)).log.length).toBe(2);
   expect((await data(page)).foods.filter((f) => f.source?.fdcId === 173410)).toHaveLength(1);
 
