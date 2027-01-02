@@ -80,6 +80,12 @@ src/
 - Restaurant items are searched with foods (by restaurant or item name), filtered under Foods → Restaurants, and copied into the user's foods (id `rest-<item>`, category `restaurant`, unit `serving`) the first time they are used, so favorites, recents and remembered servings work and nothing is added twice. They are for the diary only: recipes, pantry and groceries never use them.
 - To add USDA items, add rows (FDC id and USDA household measure) to `scripts/restaurants/build.mjs` and run it; the build checks every id, brand and measure against the USDA file.
 
+### Food diary logging
+
+- Each meal's Add button opens one search over the user's foods, USDA foods, restaurant items and recipes; the meal comes from the button. Amount and unit controls appear after a pick, offering only units the food's nutrition can be calculated in (one serving by default for per-serving foods). The sheet stays open after each add.
+- Add custom food records nutrition per serving (blank = unknown, never 0) and servings eaten (e.g. 0.8 or 2). It is logged once by default (the entry's `foodId` starts with `once-` and no food is stored); "Save to my foods" adds it as a custom food instead. No data-format change.
+- Tapping an entry edits its amount and its own nutrition snapshot; other entries never change. For the user's own saved foods, an opt-in box also updates the food for future logs.
+
 ### Training
 
 - `src/data/exercises.ts` is the exercise library: 118 gym exercises with muscle group, primary and secondary muscles, equipment, movement pattern, how it is logged (weight × reps, bodyweight reps, timed hold, or cardio time and distance), and short original instructions and form cues. The first 26 ids are the original starter exercises and never change.

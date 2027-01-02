@@ -79,7 +79,7 @@ test('diary suggests the last serving; groceries hide purchased items and show n
   await page.goto('/#/diary');
   await page.getByRole('button', { name: 'Add lunch' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('searchbox', { name: 'Search foods, restaurants and USDA' }).fill('bacon');
+  await dialog.getByRole('searchbox', { name: 'Search foods and recipes' }).fill('bacon');
   await dialog.getByRole('list', { name: 'Search results' }).getByRole('button', { name: /^Bacon/ }).first().click();
   await expect(dialog.getByRole('button', { name: /^Last time · 3/ })).toBeVisible();
   await expect(dialog.getByLabel('Amount eaten', { exact: true })).toHaveValue('3');
