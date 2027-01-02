@@ -132,6 +132,8 @@ npx playwright install chromium
 npm run test:e2e         # Builds, then starts a private local preview and runs Chromium tests
 ```
 
+`e2e/layout.spec.ts` checks every page and the main dialogs at 320, 375, 390, 402 and 430 px wide: no sideways scrolling, no overlapping or misaligned fields, badges inside their buttons, and only the current tab highlighted. To repeat it in Safari's engine, run `npx playwright install webkit` once, then `LAYOUT_BROWSER=webkit npx playwright test e2e/layout.spec.ts`.
+
 Playwright is an exact-pinned development dependency. It adds no runtime browser bundle. Its result/trace directories are ignored. If a system Chromium is already installed, Linux can use `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npm run test:e2e` instead of downloading a browser. In PowerShell set `$env:PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to the installed executable, then run `npm.cmd run test:e2e`; otherwise use Playwright's browser install. These Windows commands are documented equivalents, not a claim of Windows testing.
 
 Browser tests exercise corrupt/newer/schema-invalid recovery, denied reads, quota failures, backup download/restore, confirmed reset/cancel, durable warnings, latest-edit retry, normal reload persistence and the food→recipe→planner→pantry→grocery workflow against a production build. Run all checks before review. Use disposable profiles when testing corruption or quota behavior.
