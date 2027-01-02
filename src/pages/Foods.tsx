@@ -9,7 +9,7 @@ import { formatMoney } from '../lib/budget';
 import { formatQuantity } from '../lib/units';
 import { uid } from '../lib/id';
 import { CATALOG } from '../lib/catalog';
-import { chainOf, findAdoptedRestaurant, restaurantChainName, RESTAURANT_CHAINS, RESTAURANT_ITEMS, restaurantName, restaurantSourceLine, type RestaurantItem } from '../lib/restaurants';
+import { chainDisplayName, chainOf, findAdoptedRestaurant, restaurantChainName, RESTAURANT_CHAINS, RESTAURANT_ITEMS, restaurantName, restaurantSourceLine, type RestaurantItem } from '../lib/restaurants';
 import { pendingStarterFoods, starterFoodUpdate } from '../lib/starter';
 import { Button, CategorySelect, Chips, EmptyState, Field, IconButton, Modal, NoResults, NumberInput, SearchInput, UnitSelect, useConfirm } from '../components/ui';
 
@@ -186,7 +186,7 @@ export function FoodsPage() {
     setReviewing(false);
   };
 
-  // Restaurants that only the user's imported foods name get their own filter chip.
+  // Restaurants that only the user's own foods name (imported, or saved from a formerly bundled menu) get their own chip.
   const importedChains = useMemo(() => [...new Set(data.foods.map((f) => f.restaurant?.chain).filter((c): c is string => !!c && !chainOf(c)))].sort(), [data.foods]);
 
   const filtered = useMemo(() => {
@@ -251,7 +251,7 @@ export function FoodsPage() {
           options={[{ value: 'all', label: 'All' }, { value: 'fav', label: '★ Favorites' }, ...CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c].split(',')[0] }))]} />
         {cat === 'restaurant' && (
           <Chips label="Filter by restaurant" value={chain} onChange={setChain}
-            options={[{ value: 'all', label: 'All restaurants' }, ...RESTAURANT_CHAINS.map((c) => ({ value: c.id, label: c.name })), ...importedChains.map((c) => ({ value: c, label: c }))]} />
+            options={[{ value: 'all', label: 'All restaurants' }, ...RESTAURANT_CHAINS.map((c) => ({ value: c.id, label: c.name })), ...importedChains.map((c) => ({ value: c, label: chainDisplayName(c) }))]} />
         )}
       </div>
 

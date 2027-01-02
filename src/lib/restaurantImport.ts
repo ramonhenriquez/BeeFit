@@ -1,5 +1,5 @@
 import type { Food, Nutrition } from '../types';
-import { RESTAURANT_CHAINS } from './restaurants';
+import { knownChainId } from './restaurants';
 
 // ---------------------------------------------------------------------------
 // Import restaurant nutrition the user has collected (CSV or JSON) into their
@@ -11,6 +11,13 @@ import { RESTAURANT_CHAINS } from './restaurants';
 // ---------------------------------------------------------------------------
 
 export const IMPORT_PREFIX = 'import:';
+
+/** Canonical field names, in template order. Units: per 1 serving; g, except sodium and cholesterol in mg. */
+export const IMPORT_FIELDS = ['restaurant', 'item', 'variant', 'serving', 'calories', 'protein', 'carbs', 'fat',
+  'fiber', 'sugar', 'saturated_fat', 'sodium', 'cholesterol', 'source_url', 'retrieved'] as const;
+/** Empty templates (also in docs/templates/). A blank record is ignored on import. */
+export const CSV_TEMPLATE = `${IMPORT_FIELDS.join(',')}\n`;
+export const JSON_TEMPLATE = `${JSON.stringify([Object.fromEntries(IMPORT_FIELDS.map((f) => [f, '']))], null, 2)}\n`;
 const MAX_ROWS = 5000;
 
 /** Column name (lowercase, spaces/dashes as _) -> field. */
@@ -108,6 +115,7 @@ export function planRestaurantImport(text: string, foods: Food[]): ImportPlan {
   const names = new Set(foods.map((f) => f.name.toLowerCase()));
   rows.forEach((r, i) => {
     const line = `Row ${i + 1}`;
+    if (Object.values(r).every((v) => !(v ?? '').trim())) return; // a blank template record
     const errs: string[] = [];
     const restaurant = (r.restaurant ?? '').trim(), item = (r.item ?? '').trim(), variant = (r.variant ?? '').trim(), serving = (r.serving ?? '').trim();
     if (!restaurant) errs.push('restaurant is missing');
@@ -125,8 +133,8 @@ export function planRestaurantImport(text: string, foods: Food[]): ImportPlan {
 
     const label = variant ? `${item}, ${variant}` : item;
     const name = label.toLowerCase().includes(restaurant.toLowerCase()) ? label : `${label} (${restaurant})`;
-    // A chain already in the library keeps its id, so imported items sit with its menu and filter chip.
-    const known = RESTAURANT_CHAINS.find((c) => [c.name, ...(c.aliases ?? '').split(' ')].some((n) => n && slug(n) === slug(restaurant)));
+    // A chain the app knows keeps its id, so imported items sit with its menu, saved foods and filter chip.
+    const known = knownChainId(restaurant);
     const key = `${slug(restaurant)}-${slug(label)}`;
     const id = `rest-import-${key}`;
     if (ids.has(id) || names.has(name.toLowerCase())) { plan.duplicates.push(name); return; }
@@ -135,7 +143,7 @@ export function planRestaurantImport(text: string, foods: Food[]): ImportPlan {
       id, name, category: 'restaurant', defaultQuantity: 1, defaultUnit: 'serving',
       notes: `1 serving = ${serving}.${url ? ` Source: ${url}` : ''}${date ? ` (${date})` : ''}`,
       nutrition: { per: 1, unit: 'serving', kcal, protein, carbs, fat, ...(Object.keys(extra).length ? { extra } : {}) },
-      restaurant: { chain: known?.id ?? restaurant, item: `${IMPORT_PREFIX}${key}`, retrieved: date || 'not recorded' },
+      restaurant: { chain: known ?? restaurant, item: `${IMPORT_PREFIX}${key}`, retrieved: date || 'not recorded' },
     });
   });
   return plan;

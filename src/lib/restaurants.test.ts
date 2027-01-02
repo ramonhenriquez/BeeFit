@@ -3,32 +3,40 @@ import { searchFoods } from './catalog';
 import { aggregateIngredients } from './grocery';
 import { foodNutrition, logFood } from './nutrition';
 import {
-  adoptRestaurantFood, findAdoptedRestaurant, isRestaurantFood, RESTAURANT_CHAINS, RESTAURANT_ITEMS, restaurantItem, restaurantSourceLine, restaurantToFood,
+  adoptRestaurantFood, findAdoptedRestaurant, isRestaurantFood, RESTAURANT_CHAINS, restaurantChainName, RESTAURANT_ITEMS, restaurantItem, restaurantSourceLine, restaurantToFood,
 } from './restaurants';
 import { createDefaultData, parseAppData } from './storage';
-import type { AppData, Recipe } from '../types';
+import type { AppData, Food, Recipe } from '../types';
 
-const sandwich = restaurantItem('cfa-chick-fil-a-chicken-sandwich')!;
+const sandwich = restaurantItem('mcdonalds-170720')!; // Big Mac, USDA FDC 170720
+
+// A food saved from the Chick-fil-A menu an earlier version bundled, as it sits in someone's data
+// (placeholder values: the chain's published data is not distributed).
+const savedCfa: Food = {
+  id: 'rest-cfa-chick-fil-a-chicken-sandwich', name: 'Chick-fil-A Chicken Sandwich', category: 'restaurant', defaultQuantity: 1, defaultUnit: 'serving',
+  notes: '1 serving = 183 g.', favorite: true,
+  nutrition: { per: 1, unit: 'serving', kcal: 100, protein: 10, carbs: 10, fat: 2, extra: { sodium: 300 } },
+  restaurant: { chain: 'chick-fil-a', item: 'cfa-chick-fil-a-chicken-sandwich', retrieved: '2027-01-02' },
+};
 
 describe('bundled restaurant library', () => {
-  it('ships official per-serving values with source and retrieval date, bundled for offline use', () => {
-    expect(RESTAURANT_CHAINS.map((c) => c.name)).toEqual(['Chick-fil-A', 'Five Guys', "McDonald's", "Wendy's", 'Burger King', 'Taco Bell', 'Subway', 'Popeyes', "Domino's", 'KFC']);
+  it('bundles only public-domain USDA per-serving values, with their source, for offline use', () => {
+    expect(RESTAURANT_CHAINS.map((c) => c.name)).toEqual(["McDonald's", "Wendy's", 'Burger King', 'Taco Bell', 'Subway', 'Popeyes', "Domino's", 'KFC']);
     for (const c of RESTAURANT_CHAINS) {
-      expect(c.url).toMatch(c.usda ? /^https:\/\/fdc\.nal\.usda\.gov\// : /^https:\/\/(www\.)?(chick-fil-a|fiveguys)\.com\//);
-      expect(c.retrieved).toMatch(/^\d{4}-\d{2}(-\d{2})?$/);
+      expect(c.usda, c.name).toBe(true);
+      expect(c.url).toMatch(/^https:\/\/fdc\.nal\.usda\.gov\//);
+      expect(c.retrieved).toBe('2018-04');
       expect(RESTAURANT_ITEMS.filter((i) => i.chain === c.id).length, c.name).toBeGreaterThanOrEqual(8);
     }
-    expect(RESTAURANT_ITEMS.length).toBeGreaterThanOrEqual(250);
+    expect(RESTAURANT_ITEMS).toHaveLength(148);
+    expect(RESTAURANT_ITEMS.every((i) => typeof i.fdcId === 'number')).toBe(true);
     expect(new Set(RESTAURANT_ITEMS.map((i) => i.id)).size).toBe(RESTAURANT_ITEMS.length);
     for (const i of RESTAURANT_ITEMS) {
       expect(RESTAURANT_CHAINS.some((c) => c.id === i.chain), i.id).toBe(true);
       expect(i.n.kcal, i.id).toBeGreaterThanOrEqual(0);
       expect(i.serving, i.id).toBeTruthy();
     }
-    // Values as published (Chick-fil-A US nutrition).
-    expect(sandwich).toMatchObject({ serving: '183 g', n: { kcal: 420, protein: 29, carbs: 41, fat: 16, sodium: 1470 } });
-    // Sizes are separate items.
-    expect(RESTAURANT_ITEMS.filter((i) => /Chick-fil-A Waffle Potato Fries$/.test(i.name)).map((i) => i.name.split(' ')[0])).toEqual(['Small', 'Medium', 'Large']);
+    expect(sandwich).toMatchObject({ serving: '1 item 7.6 oz (219 g)', n: { kcal: 563, protein: 25.8, carbs: 44, fat: 32.9, sodium: 1007 } });
   });
 
   it('includes every standard McGriddles, with USDA values scaled to the USDA serving weight', () => {
@@ -48,33 +56,35 @@ describe('bundled restaurant library', () => {
     expect(searchFoods('dominos pepperoni', [], 5)[0]).toMatchObject({ kind: 'restaurant', item: { chain: 'dominos' } });
   });
 
-  it('keeps values printed as "<1" unknown instead of guessing', () => {
-    expect(restaurantItem('fg-bbq-sauce')!.n).toMatchObject({ kcal: 49, protein: null, carbs: 15 });
-    expect(restaurantItem('fg-bbq-sauce')!.n.fiber).toBeUndefined();
+  it('no longer offers the Chick-fil-A or Five Guys menus', () => {
+    expect(RESTAURANT_ITEMS.some((i) => /^(cfa|fg)-/.test(i.id))).toBe(false);
+    for (const q of ['chick-fil-a', 'five guys']) {
+      expect(searchFoods(q, [], 50).some((h) => h.kind === 'restaurant' && ['chick-fil-a', 'five-guys'].includes(h.item.chain))).toBe(false);
+    }
   });
 });
 
 describe('restaurant foods', () => {
   it('log by serving, including fractions; other units are not guessed', () => {
     const f = restaurantToFood(sandwich);
-    expect(f).toMatchObject({ id: 'rest-cfa-chick-fil-a-chicken-sandwich', category: 'restaurant', defaultQuantity: 1, defaultUnit: 'serving', restaurant: { chain: 'chick-fil-a', item: sandwich.id } });
-    expect(foodNutrition(f, 1, 'serving')).toMatchObject({ kcal: 420, protein: 29, carbs: 41, fat: 16, extra: { sodium: 1470 } });
-    expect(foodNutrition(f, 0.5, 'serving')).toMatchObject({ kcal: 210, protein: 14.5, carbs: 20.5, fat: 8 });
-    expect(foodNutrition(f, 2, 'serving').kcal).toBe(840);
+    expect(f).toMatchObject({ id: 'rest-mcdonalds-170720', category: 'restaurant', defaultQuantity: 1, defaultUnit: 'serving', restaurant: { chain: 'mcdonalds', item: sandwich.id } });
+    expect(foodNutrition(f, 1, 'serving')).toMatchObject({ kcal: 563, protein: 25.8, carbs: 44, fat: 32.9, extra: { sodium: 1007 } });
+    expect(foodNutrition(f, 0.5, 'serving')).toMatchObject({ kcal: 281.5, carbs: 22 });
+    expect(foodNutrition(f, 2, 'serving').kcal).toBe(1126);
     expect(foodNutrition(f, 100, 'g').kcal).toBeNull();
   });
 
   it('is found by restaurant name and menu item, and added only once', () => {
-    const byChain = searchFoods('five guys', [], 100);
-    expect(byChain.length).toBeGreaterThan(20);
-    expect(byChain.every((h) => h.kind === 'restaurant' && h.item.chain === 'five-guys')).toBe(true);
-    const hits = searchFoods('chick-fil-a chicken sandwich', []);
+    const byChain = searchFoods('burger king', [], 100);
+    expect(byChain.length).toBe(24);
+    expect(byChain.every((h) => h.kind === 'restaurant' && h.item.chain === 'burger-king')).toBe(true);
+    const hits = searchFoods("mcdonald's big mac", []);
     expect(hits[0]).toMatchObject({ kind: 'restaurant', item: { id: sandwich.id } });
-    expect(searchFoods('large cajun fries', [])[0]).toMatchObject({ kind: 'restaurant', item: { id: 'fg-large-cajun-style-fries' } });
+    expect(searchFoods('large onion rings', [])[0]).toMatchObject({ kind: 'restaurant', item: { id: 'burger-king-170771-large' } });
 
     const { foods, food } = adoptRestaurantFood([], sandwich.id);
     expect(adoptRestaurantFood(foods, sandwich.id).foods).toBe(foods);
-    const again = searchFoods('chick-fil-a chicken sandwich', foods);
+    const again = searchFoods("mcdonald's big mac", foods);
     expect(again.filter((h) => (h.kind === 'mine' ? h.food.id : h.kind === 'restaurant' ? `rest-${h.item.id}` : '') === food.id)).toEqual([{ kind: 'mine', food }]);
     // An edited copy keeps its link, so it is never added a second time.
     const edited = [{ ...food, id: 'x', name: 'My sandwich' }];
@@ -84,10 +94,10 @@ describe('restaurant foods', () => {
   it('diary snapshots keep their values when the food is later edited', () => {
     const f = restaurantToFood(sandwich);
     const entry = logFood(f, 1.5, 'serving', '2027-01-02', 'lunch');
-    expect(entry.nutrition).toMatchObject({ kcal: 630 });
+    expect(entry.nutrition).toMatchObject({ kcal: 844.5 });
     const changed = { ...f, nutrition: { ...f.nutrition!, kcal: 1 } };
     expect(logFood(changed, 1.5, 'serving', '2027-01-02', 'lunch').nutrition.kcal).toBe(1.5);
-    expect(entry.nutrition.kcal).toBe(630);
+    expect(entry.nutrition.kcal).toBe(844.5);
   });
 
   it('never becomes a grocery line, even in an imported recipe', () => {
@@ -98,6 +108,20 @@ describe('restaurant foods', () => {
     expect(lines.some((l) => l.foodId === f.id)).toBe(false);
     expect(lines.length).toBe(base.recipes[0].ingredients.length);
     expect(isRestaurantFood(f)).toBe(true);
+  });
+});
+
+describe('foods saved from a formerly bundled menu', () => {
+  it('stay in the data unchanged and keep working: name, source, search, serving maths, grocery exclusion', () => {
+    const d: AppData = { ...createDefaultData(), foods: [...createDefaultData().foods, savedCfa], log: [logFood(savedCfa, 0.5, 'serving', '2027-01-01', 'lunch')] };
+    const loaded = parseAppData(JSON.parse(JSON.stringify(d)));
+    expect(loaded.foods[loaded.foods.length - 1]).toEqual(savedCfa);
+    expect(loaded.log).toEqual(d.log);
+    expect(restaurantChainName(savedCfa)).toBe('Chick-fil-A');
+    expect(restaurantSourceLine(savedCfa)).toBe('Saved from Chick-fil-A published US nutrition, retrieved 2027-01-02 · 1 serving = 183 g');
+    expect(searchFoods('chick-fil-a sandwich', loaded.foods, 5)[0]).toMatchObject({ kind: 'mine', food: { id: savedCfa.id } });
+    expect(foodNutrition(savedCfa, 0.5, 'serving')).toMatchObject({ kcal: 50, protein: 5 });
+    expect(isRestaurantFood(savedCfa)).toBe(true);
   });
 });
 
